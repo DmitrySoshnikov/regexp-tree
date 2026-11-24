@@ -165,10 +165,7 @@ function fitsInMetas(expression, metas, hasIUFlags) {
  */
 function fitsInMeta(expression, meta, hasIUFlags) {
   if (expression.type === 'ClassRange') {
-    return (
-      fitsInMeta(expression.from, meta, hasIUFlags) &&
-      fitsInMeta(expression.to, meta, hasIUFlags)
-    );
+    return classRangeFitsInMeta(expression, meta, hasIUFlags);
   }
 
   // Special cases:
@@ -199,72 +196,99 @@ function fitsInMeta(expression, meta, hasIUFlags) {
     return false;
   }
 
-  if (meta === '\\s') {
-    return fitsInMetaS(expression);
-  }
-  if (meta === '\\S') {
-    return !fitsInMetaS(expression);
-  }
-  if (meta === '\\d') {
-    return fitsInMetaD(expression);
-  }
-  if (meta === '\\D') {
-    return !fitsInMetaD(expression);
-  }
-  if (meta === '\\w') {
-    return fitsInMetaW(expression, hasIUFlags);
-  }
-  if (meta === '\\W') {
-    return !fitsInMetaW(expression, hasIUFlags);
-  }
-  return false;
+  return codePointFitsInMeta(expression.codePoint, meta, hasIUFlags);
 }
 
 /**
- * @param {Object} expression - Char node with codePoint
+ * Both ends of a range can be in a meta while chars between them are not,
+ * e.g. [A-z] in \w or [ -~] in \D, so every char has to be checked.
+ * @param {Object} classRange - ClassRange node
+ * @param {string} meta - e.g. "\\w"
+ * @param {boolean} hasIUFlags
  * @returns {boolean}
  */
-function fitsInMetaS(expression) {
+function classRangeFitsInMeta({from, to}, meta, hasIUFlags) {
+  if (isNaN(from.codePoint) || isNaN(to.codePoint)) {
+    return false;
+  }
+  for (let codePoint = from.codePoint; codePoint <= to.codePoint; codePoint++) {
+    if (!codePointFitsInMeta(codePoint, meta, hasIUFlags)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * @param {number} codePoint
+ * @param {string} meta - e.g. "\\w"
+ * @param {boolean} hasIUFlags
+ * @returns {boolean}
+ */
+function codePointFitsInMeta(codePoint, meta, hasIUFlags) {
+  switch (meta) {
+    case '\\s':
+      return fitsInMetaS(codePoint);
+    case '\\S':
+      return !fitsInMetaS(codePoint);
+    case '\\d':
+      return fitsInMetaD(codePoint);
+    case '\\D':
+      return !fitsInMetaD(codePoint);
+    case '\\w':
+      return fitsInMetaW(codePoint, hasIUFlags);
+    case '\\W':
+      return !fitsInMetaW(codePoint, hasIUFlags);
+    default:
+      return false;
+  }
+}
+
+/**
+ * @param {number} codePoint
+ * @returns {boolean}
+ */
+function fitsInMetaS(codePoint) {
   return (
-    expression.codePoint === 0x0009 || // \t
-    expression.codePoint === 0x000a || // \n
-    expression.codePoint === 0x000b || // \v
-    expression.codePoint === 0x000c || // \f
-    expression.codePoint === 0x000d || // \r
-    expression.codePoint === 0x0020 || // space
-    expression.codePoint === 0x00a0 || // nbsp
-    expression.codePoint === 0x1680 || // part of Zs
-    (expression.codePoint >= 0x2000 && expression.codePoint <= 0x200a) || // part of Zs
-    expression.codePoint === 0x2028 || // line separator
-    expression.codePoint === 0x2029 || // paragraph separator
-    expression.codePoint === 0x202f || // part of Zs
-    expression.codePoint === 0x205f || // part of Zs
-    expression.codePoint === 0x3000 || // part of Zs
-    expression.codePoint === 0xfeff
+    codePoint === 0x0009 || // \t
+    codePoint === 0x000a || // \n
+    codePoint === 0x000b || // \v
+    codePoint === 0x000c || // \f
+    codePoint === 0x000d || // \r
+    codePoint === 0x0020 || // space
+    codePoint === 0x00a0 || // nbsp
+    codePoint === 0x1680 || // part of Zs
+    (codePoint >= 0x2000 && codePoint <= 0x200a) || // part of Zs
+    codePoint === 0x2028 || // line separator
+    codePoint === 0x2029 || // paragraph separator
+    codePoint === 0x202f || // part of Zs
+    codePoint === 0x205f || // part of Zs
+    codePoint === 0x3000 || // part of Zs
+    codePoint === 0xfeff
   ); // zwnbsp
 }
 
 /**
- * @param {Object} expression - Char node with codePoint
+ * @param {number} codePoint
  * @returns {boolean}
  */
-function fitsInMetaD(expression) {
-  return expression.codePoint >= 0x30 && expression.codePoint <= 0x39; // 0-9
+function fitsInMetaD(codePoint) {
+  return codePoint >= 0x30 && codePoint <= 0x39; // 0-9
 }
 
 /**
- * @param {Object} expression - Char node with codePoint
+ * @param {number} codePoint
  * @param {boolean} hasIUFlags
  * @returns {boolean}
  */
-function fitsInMetaW(expression, hasIUFlags) {
+function fitsInMetaW(codePoint, hasIUFlags) {
   return (
-    fitsInMetaD(expression) ||
-    (expression.codePoint >= 0x41 && expression.codePoint <= 0x5a) || // A-Z
-    (expression.codePoint >= 0x61 && expression.codePoint <= 0x7a) || // a-z
-    expression.value === '_' ||
+    fitsInMetaD(codePoint) ||
+    (codePoint >= 0x41 && codePoint <= 0x5a) || // A-Z
+    (codePoint >= 0x61 && codePoint <= 0x7a) || // a-z
+    codePoint === 0x5f || // _
     (hasIUFlags &&
-      (expression.codePoint === 0x017f || expression.codePoint === 0x212a))
+      (codePoint === 0x017f || codePoint === 0x212a))
   );
 }
 
@@ -393,7 +417,7 @@ function isMetaWCharOrCode(expression) {
     expression &&
     expression.type === 'Char' &&
     !isNaN(expression.codePoint) &&
-    (fitsInMetaW(expression, false) ||
+    (fitsInMetaW(expression.codePoint, false) ||
       expression.kind === 'unicode' ||
       expression.kind === 'hex' ||
       expression.kind === 'oct' ||
