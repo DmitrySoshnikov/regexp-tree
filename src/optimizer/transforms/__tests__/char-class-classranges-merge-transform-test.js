@@ -51,6 +51,33 @@ describe('char-class-classranges-merge', () => {
     expect(re.toString()).toBe('/[\\s]/');
   });
 
+  it('does not merge class ranges with chars out of the meta', () => {
+    [
+      ['/[A-z\\w]/', '/[\\wA-z]/'],
+      ['/[0-z\\w]/', '/[\\w0-z]/'],
+      ['/[ -~\\D]/', '/[\\D -~]/'],
+      ['/["-<\\W]/', '/[\\W"-<]/'],
+      ['/[\\t-\\u00a0\\s]/', '/[\\s\\t-\\u00a0]/'],
+      ['/[!-\\u2029\\S]/', '/[\\S!-\\u2029]/'],
+      ['/[!-\\u3001\\S]/', '/[\\S!-\\u3001]/'],
+      ['/[\\u017e-\\u0180\\W]/iu', '/[\\W\\u017e-\\u0180]/iu'],
+    ].forEach(([source, expected]) => {
+      const re = transform(source, [charClassClassrangesMerge]);
+      expect(re.toString()).toBe(expected);
+    });
+
+    [
+      ['/[!-/\\W]/', '/[\\W]/'],
+      ['/[!-~\\S]/', '/[\\S]/'],
+      ['/[A-Z\\D]/', '/[\\D]/'],
+      ['/[\\t-\\r\\s]/', '/[\\s]/'],
+      ['/[\\u017e-\\u0180\\W]/i', '/[\\W]/i'],
+    ].forEach(([source, expected]) => {
+      const re = transform(source, [charClassClassrangesMerge]);
+      expect(re.toString()).toBe(expected);
+    });
+  });
+
   it('merges meta in meta', () => {
     let re = transform(/[\w\d]/, [
       charClassClassrangesMerge,
