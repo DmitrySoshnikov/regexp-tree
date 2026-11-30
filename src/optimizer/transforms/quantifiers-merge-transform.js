@@ -112,16 +112,25 @@ module.exports = {
           return;
         }
       }
-    } else {
-      // If r is unambigous:
+    } else if (previousSibling.hasEqualSource(path.getChild())){
+      // If the path is forward
+      // r r{n1, m1} -> r{n1 + 1, m1}  
+      if (isForward(path)) {
+        increaseQuantifierByOne(node.quantifier);
+        previousSibling.remove();
+          return;
+      }
+      // If r is unambigous and defines no groups:
       // r r{n1, m1} -> r{n1 + 1, m1}
-      if (
-        previousSibling.hasEqualSource(path.getChild()) &&
-        isUnamb(node.expression)
+      else if (
+        isUnamb(node.expression) &&
+        !defGroups(node.expression)
       ) {
         increaseQuantifierByOne(node.quantifier);
         previousSibling.remove();
+        return;
       }
+    } else {
       return;
     }
   }
