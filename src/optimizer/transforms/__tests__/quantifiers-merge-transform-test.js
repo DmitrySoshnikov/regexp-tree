@@ -143,7 +143,73 @@ describe('merge closed greedy quantifier with closed greedy quantifier', () => {
   });
 });
 
-describe('do not merge closed greedy quantifier with closed ungreedy quantifier', () => {
+describe('merge closed greedy quantifier with closed ungreedy quantifier if matching direction is forward on some specific cases', () => {
+
+  it('a{2}a??', () => {
+    const re = transform(/a{2}a??/, [
+      quantifiersMerge
+    ]);
+    expect(re.toString()).toBe('/a{2,3}?/');
+
+    const re2 = transform(/a??a{2}/, [
+      quantifiersMerge
+    ]);
+    expect(re2.toString()).toBe('/a??a{2}/');
+  });
+
+  it('a{2}a{2}?', () => {
+    const re = transform(/a{2}a{2}?/, [
+      quantifiersMerge
+    ]);
+    expect(re.toString()).toBe('/a{4}?/');
+
+    const re2 = transform(/a{2}?a{2}/, [
+      quantifiersMerge
+    ]);
+    expect(re2.toString()).toBe('/a{4}/');
+  });
+
+  it('a{2}a{1,2}?', () => {
+    const re = transform(/a{2}a{1,2}?/, [
+      quantifiersMerge
+    ]);
+    expect(re.toString()).toBe('/a{3,4}?/');
+
+    const re2 = transform(/a{1,2}?a{2}/, [
+      quantifiersMerge
+    ]);
+    expect(re2.toString()).toBe('/a{1,2}?a{2}/');
+  });
+});
+
+describe('merge closed greedy quantifier with closed ungreedy quantifier if the matching direction is backward on some specific cases', () => {
+
+  it('a?a{2}?', () => {
+    const re = transform(/a?a{2}?/, [
+      quantifiersMerge
+    ]);
+    expect(re.toString()).toBe('/a?a{2}?/');
+
+    const re2 = transform(/a{2}?a?/, [
+      quantifiersMerge
+    ]);
+    expect(re2.toString()).toBe('/a{2,3}/');
+  });
+
+  it('a{1,2}a{2}?', () => {
+    const re = transform(/a{1,2}a{2}?/, [
+      quantifiersMerge
+    ]);
+    expect(re.toString()).toBe('/a{1,2}a{2}?/');
+
+    const re2 = transform(/a{2}?a{1,2}/, [
+      quantifiersMerge
+    ]);
+    expect(re2.toString()).toBe('/a{3,4}/');
+  });
+});
+
+describe('do not merge closed greedy quantifier with closed ungreedy quantifier in the other cases', () => {
 
   it('a?a??', () => {
     const re = transform(/a?a??/, [
@@ -155,18 +221,6 @@ describe('do not merge closed greedy quantifier with closed ungreedy quantifier'
       quantifiersMerge
     ]);
     expect(re2.toString()).toBe('/a??a?/');
-  });
-
-  it('a?a{2}?', () => {
-    const re = transform(/a?a{2}?/, [
-      quantifiersMerge
-    ]);
-    expect(re.toString()).toBe('/a?a{2}?/');
-
-    const re2 = transform(/a{2}?a?/, [
-      quantifiersMerge
-    ]);
-    expect(re2.toString()).toBe('/a{2}?a?/');
   });
 
   it('a?a{1,2}?', () => {
@@ -181,42 +235,6 @@ describe('do not merge closed greedy quantifier with closed ungreedy quantifier'
     expect(re2.toString()).toBe('/a{1,2}?a?/');
   });
 
-  it('a{2}a??', () => {
-    const re = transform(/a{2}a??/, [
-      quantifiersMerge
-    ]);
-    expect(re.toString()).toBe('/a{2}a??/');
-
-    const re2 = transform(/a??a{2}/, [
-      quantifiersMerge
-    ]);
-    expect(re2.toString()).toBe('/a??a{2}/');
-  });
-
-  it('a{2}a{2}?', () => {
-    const re = transform(/a{2}a{2}?/, [
-      quantifiersMerge
-    ]);
-    expect(re.toString()).toBe('/a{2}a{2}?/');
-
-    const re2 = transform(/a{2}?a{2}/, [
-      quantifiersMerge
-    ]);
-    expect(re2.toString()).toBe('/a{2}?a{2}/');
-  });
-
-  it('a{2}a{1,2}?', () => {
-    const re = transform(/a{2}a{1,2}?/, [
-      quantifiersMerge
-    ]);
-    expect(re.toString()).toBe('/a{2}a{1,2}?/');
-
-    const re2 = transform(/a{1,2}?a{2}/, [
-      quantifiersMerge
-    ]);
-    expect(re2.toString()).toBe('/a{1,2}?a{2}/');
-  });
-
   it('a{1,2}a??', () => {
     const re = transform(/a{1,2}a??/, [
       quantifiersMerge
@@ -227,18 +245,6 @@ describe('do not merge closed greedy quantifier with closed ungreedy quantifier'
       quantifiersMerge
     ]);
     expect(re2.toString()).toBe('/a??a{1,2}/');
-  });
-
-  it('a{1,2}a{2}?', () => {
-    const re = transform(/a{1,2}a{2}?/, [
-      quantifiersMerge
-    ]);
-    expect(re.toString()).toBe('/a{1,2}a{2}?/');
-
-    const re2 = transform(/a{2}?a{1,2}/, [
-      quantifiersMerge
-    ]);
-    expect(re2.toString()).toBe('/a{2}?a{1,2}/');
   });
 
   it('a{1,2}a{1,2}?', () => {
@@ -255,7 +261,6 @@ describe('do not merge closed greedy quantifier with closed ungreedy quantifier'
 });
 
 describe('merge closed greedy quantifier with open greedy quantifier', () => {
-
   it('a?a+', () => {
     const re = transform(/a?a+/, [
       quantifiersMerge
@@ -365,6 +370,45 @@ describe('merge closed greedy quantifier with open greedy quantifier', () => {
   });
 });
 
+describe('merge closed greedy quantifiers with open ungreedy quantifier if the matching direction is forward on some specific cases', () => {
+
+  it('a{2}a+?', () => {
+    const re = transform(/a{2}a+?/, [
+      quantifiersMerge
+    ]);
+    expect(re.toString()).toBe('/a{3,}?/');
+
+    const re2 = transform(/a+?a{2}/, [
+      quantifiersMerge
+    ]);
+    expect(re2.toString()).toBe('/a+?a{2}/');
+  });
+
+  it('a{2}a*?', () => {
+    const re = transform(/a{2}a*?/, [
+      quantifiersMerge
+    ]);
+    expect(re.toString()).toBe('/a{2,}?/');
+
+    const re2 = transform(/a*?a{2}/, [
+      quantifiersMerge
+    ]);
+    expect(re2.toString()).toBe('/a*?a{2}/');
+  });
+
+  it('a{2}a{2,}?', () => {
+    const re = transform(/a{2}a{2,}?/, [
+      quantifiersMerge
+    ]);
+    expect(re.toString()).toBe('/a{4,}?/');
+
+    const re2 = transform(/a{2,}?a{2}/, [
+      quantifiersMerge
+    ]);
+    expect(re2.toString()).toBe('/a{2,}?a{2}/');
+  });
+});
+
 describe('do not merge closed greedy quantifier with open ungreedy quantifier', () => {
 
   it('a?a+?', () => {
@@ -401,42 +445,6 @@ describe('do not merge closed greedy quantifier with open ungreedy quantifier', 
       quantifiersMerge
     ]);
     expect(re2.toString()).toBe('/a{2,}?a?/');
-  });
-
-  it('a{2}a+?', () => {
-    const re = transform(/a{2}a+?/, [
-      quantifiersMerge
-    ]);
-    expect(re.toString()).toBe('/a{2}a+?/');
-
-    const re2 = transform(/a+?a{2}/, [
-      quantifiersMerge
-    ]);
-    expect(re2.toString()).toBe('/a+?a{2}/');
-  });
-
-  it('a{2}a*?', () => {
-    const re = transform(/a{2}a*?/, [
-      quantifiersMerge
-    ]);
-    expect(re.toString()).toBe('/a{2}a*?/');
-
-    const re2 = transform(/a*?a{2}/, [
-      quantifiersMerge
-    ]);
-    expect(re2.toString()).toBe('/a*?a{2}/');
-  });
-
-  it('a{2}a{2,}?', () => {
-    const re = transform(/a{2}a{2,}?/, [
-      quantifiersMerge
-    ]);
-    expect(re.toString()).toBe('/a{2}a{2,}?/');
-
-    const re2 = transform(/a{2,}?a{2}/, [
-      quantifiersMerge
-    ]);
-    expect(re2.toString()).toBe('/a{2,}?a{2}/');
   });
 
   it('a{1,2}a+?', () => {
