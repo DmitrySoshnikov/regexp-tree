@@ -200,4 +200,12 @@ describe('optimizer-integration-test', () => {
       '/\\$\\{\\w+\\}/u'
     );
   });
+
+  it('does not put a quantifier on an assertion', () => {
+    expect(optimizer.optimize(/\b\b\b/).toString()).toBe('/\\b\\b\\b/');
+    expect(optimizer.optimize(/(?=a)(?=a)/u).toString()).toBe('/(?=a)(?=a)/u');
+    expect(optimizer.optimize('/(?<=a)(?<=a)(?<=a)/').toString()).toBe(
+      '/(?:(?<=a)){3}/'
+    );
+  });
 });

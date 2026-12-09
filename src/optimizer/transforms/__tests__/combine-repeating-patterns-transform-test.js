@@ -70,3 +70,30 @@ describe('abc(?:abc){4}abcabc -> (?:abc){7}', () => {
   });
 
 });
+
+describe('\\b\\b\\b -> (?:\\b){3}', () => {
+
+  // An assertion can not take a quantifier: /\b{3}/ is not a valid regexp.
+  it('wraps a repeated assertion in a group', () => {
+    const cases = [
+      [/\b\b\b/, '/(?:\\b){3}/'],
+      [/\B\B/, '/(?:\\B){2}/'],
+      [/^^/, '/(?:^){2}/'],
+      [/$$/, '/(?:$){2}/'],
+      [/x\b\by/, '/x(?:\\b){2}y/'],
+      [/(?=a)(?=a)/u, '/(?:(?=a)){2}/u'],
+      [/(?!a)(?!a)/, '/(?:(?!a)){2}/'],
+      ['/(?<=a)(?<=a)/', '/(?:(?<=a)){2}/'],
+      ['/(?<!a)(?<!a)/', '/(?:(?<!a)){2}/'],
+    ];
+
+    for (const [original, expected] of cases) {
+      const re = transform(original, [
+        combineRepeatingPatterns
+      ]);
+      expect(re.toString()).toBe(expected);
+      expect(() => re.toRegExp()).not.toThrow();
+    }
+  });
+
+});
