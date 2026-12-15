@@ -77,10 +77,14 @@ function combineRepeatingPatternLeft(alternative, child, index) {
         alternative.getChild(startIndex).remove();
       }
 
+      // A repetition or an assertion can't take a quantifier directly,
+      // so wrap it in a group: /\b\b\b/ -> /(?:\b){3}/, not /\b{3}/.
       child.replace({
         type: 'Repetition',
         expression:
-          i === 0 && right.node.type !== 'Repetition'
+          i === 0 &&
+          right.node.type !== 'Repetition' &&
+          right.node.type !== 'Assertion'
             ? right.node
             : {
                 type: 'Group',
