@@ -145,7 +145,7 @@ function isGreedyOpenRange(quantifier) {
     (
       quantifier.kind === '+' ||
       quantifier.kind === '*' ||
-      (quantifier.kind === 'Range' && !quantifier.to)
+      (quantifier.kind === 'Range' && quantifier.to === undefined)
     );
 }
 
@@ -163,7 +163,7 @@ function extractFromTo(quantifier) {
     to = 1;
   } else {
     from = quantifier.from;
-    if (quantifier.to) {
+    if (quantifier.to !== undefined) {
       to = quantifier.to;
     }
   }
@@ -198,7 +198,7 @@ function mergeQuantifiers(node, previous, greedy) {
   let {from: nodeFrom, to: nodeTo} = extractFromTo(node.quantifier);
 
   node.quantifier.kind = 'Range';
-  if (prevTo && nodeTo) {
+  if (prevTo !== undefined && nodeTo !== undefined) {
     node.quantifier.to = prevTo + nodeTo;
   } else {
     delete node.quantifier.to;
