@@ -315,14 +315,12 @@ class NodePath {
       return null;
     }
 
-    if (!NodePath.registry.has(node)) {
-      NodePath.registry.set(
-        node,
-        new NodePath(node, parentPath, prop, index == -1 ? null : index)
-      );
-    }
-
     let path = NodePath.registry.get(node);
+
+    if (!path) {
+      path = new NodePath(node, parentPath, prop, index == -1 ? null : index);
+      NodePath.registry.set(node, path);
+    }
 
     if (parentPath !== null) {
       path.parentPath = parentPath;
