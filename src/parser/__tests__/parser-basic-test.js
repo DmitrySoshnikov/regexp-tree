@@ -169,6 +169,21 @@ describe('basic', () => {
     });
   });
 
+  it('class escape is not a range boundary', () => {
+    const values = source =>
+      parser.parse(source).body.expressions.map(({type, value}) => value || type);
+
+    expect(values('/[\\w-z]/')).toEqual(['\\w', '-', 'z']);
+    expect(values('/[a-\\d]/')).toEqual(['a', '-', '\\d']);
+    expect(values('/[b\\s-\\Sa-c]/')).toEqual(['b', '\\s', '-', '\\S', 'ClassRange']);
+    expect(values('/[\\t-a]/')).toEqual(['ClassRange']);
+
+    ['/[\\w-z]/u', '/[a-\\d]/u', '/[\\p{L}-z]/u'].forEach(source => {
+      expect(() => parser.parse(source)).toThrowError(SyntaxError);
+    });
+    expect(() => parser.parse('/[\\w-]/u')).not.toThrow();
+  });
+
   it('empty class', () => {
     /*eslint no-empty-character-class:0*/
     expect(re(/[]/)).toEqual({
