@@ -71,4 +71,11 @@ describe('compat-named-capturing-groups-transform', () => {
       b: 4,
     });
   });
+
+  it('keeps a digit after a reference', () => {
+    const re = transform('/(?<a>a)\\k<a>0/', [compatNamedCapturingGroups]);
+
+    expect(re.toString()).toBe('/(a)(?:\\1)0/');
+    expect(re.toRegExp().test('aa0')).toBe(true);
+  });
 });

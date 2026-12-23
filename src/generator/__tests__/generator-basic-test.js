@@ -169,6 +169,33 @@ describe('generator-basic', () => {
     test('/(?<!)/');
   });
 
+  it('does not merge a numeric escape with a digit', () => {
+    function generate(expressions) {
+      return generator.generate({type: 'Alternative', expressions});
+    }
+
+    const zero = {type: 'Char', kind: 'simple', value: '0'};
+    const reference = {
+      type: 'Backreference',
+      kind: 'number',
+      number: 1,
+      reference: 1,
+    };
+    const nul = {type: 'Char', kind: 'decimal', value: '\\0'};
+
+    expect(generate([reference, zero])).toBe('(?:\\1)0');
+    expect(generate([nul, zero])).toBe('(?:\\0)0');
+    expect(
+      generator.generate({type: 'CharacterClass', expressions: [nul, zero]})
+    ).toBe('[\\0\\x30]');
+
+    test('/(a)\\1b/');
+    test('/(a)\\1(?:0)/');
+    test('/\\1234/');
+    test('/\\0123/');
+    test('/[\\0a]/');
+  });
+
   it('simple greedy quantifier', () => {
     test(/a?/);
     test(/a*/);
