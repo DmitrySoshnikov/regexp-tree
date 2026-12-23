@@ -18,6 +18,12 @@ const DIGIT_9_CP = '9'.codePointAt(0);
  * \u0061 -> a
  */
 module.exports = {
+  _hasUFlag: false,
+  _hasXFlag: false,
+  init(ast) {
+    this._hasUFlag = ast.flags.includes('u');
+    this._hasXFlag = ast.flags.includes('x');
+  },
   Char(path) {
     const {node, parent} = path;
     if (isNaN(node.codePoint) || node.kind === 'simple') {
@@ -42,7 +48,7 @@ module.exports = {
       symbol: symbol,
       codePoint: node.codePoint
     };
-    if (needsEscape(symbol, parent.type)) {
+    if (needsEscape(symbol, parent.type, this._hasUFlag, this._hasXFlag)) {
       newChar.escaped = true;
     }
     path.replace(newChar);
@@ -78,9 +84,19 @@ function isPrintableASCIIChar(codePoint) {
   return codePoint >= 0x20 && codePoint <= 0x7e;
 }
 
-function needsEscape(symbol, parentType) {
+function needsEscape(symbol, parentType, hasUFlag, hasXFlag) {
   if (parentType === 'ClassRange' || parentType === 'CharacterClass') {
     return /[\]\\^-]/.test(symbol);
+  }
+
+  // With the u flag a lone ] is a syntax error.
+  if (hasUFlag && symbol === ']') {
+    return true;
+  }
+
+  // With the x flag a space is skipped, and # starts a comment.
+  if (hasXFlag && /[ #]/.test(symbol)) {
+    return true;
   }
 
   return /[*[()+?^$./\\|{}]/.test(symbol);

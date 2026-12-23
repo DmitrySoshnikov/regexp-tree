@@ -12,6 +12,12 @@
  * [\d] -> \d, [^\w] -> \W
  */
 module.exports = {
+  _hasUFlag: false,
+  _hasXFlag: false,
+  init(ast) {
+    this._hasUFlag = ast.flags.includes('u');
+    this._hasXFlag = ast.flags.includes('x');
+  },
   CharacterClass(path) {
     const {node} = path;
 
@@ -35,11 +41,22 @@ module.exports = {
       value = getInverseMeta(value);
     }
 
+    // With the u flag \- is a syntax error outside of a class.
+    if (this._hasUFlag && value === '-') {
+      escaped = false;
+    }
+
+    // With the x flag white space can't be a literal outside of a class. Only
+    // the plain space can be escaped with any flags.
+    if (this._hasXFlag && kind === 'simple' && /[^\S ]/.test(value)) {
+      return;
+    }
+
     path.replace({
       type: 'Char',
       value,
       kind,
-      escaped: escaped || shouldEscape(value),
+      escaped: escaped || shouldEscape(value, this._hasXFlag),
     });
   },
 };
@@ -88,6 +105,11 @@ function hasAppropriateSiblings(path) {
 
 // Note: \{ and \} are always preserved to avoid `a[{]2[}]` turning
 // into `a{2}`.
-function shouldEscape(value) {
+function shouldEscape(value, hasXFlag) {
+  // With the x flag a space is skipped, and # starts a comment.
+  if (hasXFlag && /[ #]/.test(value)) {
+    return true;
+  }
+
   return /[*[()+?$./{}|]/.test(value);
 }
