@@ -38,6 +38,19 @@ describe('fa', () => {
     expect(fa.test(/ab|bcd*/, 'ab')).toBe(true);
     expect(fa.test(/ab|bcd*/, 'bc')).toBe(true);
     expect(fa.test(/ab|bcd*/, 'bcddd')).toBe(true);
+
+    expect(fa.test(/a?/, '')).toBe(true);
+    expect(fa.test(/a?/, 'a')).toBe(true);
+    expect(fa.test(/a?/, 'aa')).toBe(false);
+
+    expect(fa.test(/(a|b)c/, 'ac')).toBe(true);
+    expect(fa.test(/(a|b)c/, 'bc')).toBe(true);
+    expect(fa.test(/(a|b)c/, '')).toBe(false);
+
+    expect(fa.test(/a*b/, 'b')).toBe(true);
+    expect(fa.test(/a*b/, 'aab')).toBe(true);
+    expect(fa.test(/a*b/, '')).toBe(false);
+    expect(fa.test(/a*b/, 'a')).toBe(false);
   });
 
   it('builders', () => {

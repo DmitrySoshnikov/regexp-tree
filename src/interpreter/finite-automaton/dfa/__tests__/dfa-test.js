@@ -10,7 +10,10 @@ const NFA = require('../../nfa/nfa');
 const NFAState = require('../../nfa/nfa-state');
 
 const {
+  alt,
   char,
+  or,
+  questionRep,
   rep,
 } = require('../../nfa/builders');
 
@@ -136,6 +139,53 @@ describe('dfa', () => {
     expect(dfa.matches('a')).toBe(true);
     expect(dfa.matches('aa')).toBe(true);
     expect(dfa.matches('aaa')).toBe(true);
+  });
+
+  it('start state is always 1', () => {
+    // a?
+    const dfa = new DFA(questionRep(char('a')));
+
+    // The start state is '1,2', but '2' is enumerated first.
+    expect(dfa.getOriginalTransitionTable()).toEqual({
+      '1,2': {a: '2'},
+      '2': {},
+    });
+
+    expect(dfa.getTransitionTable()).toEqual({
+      1: {a: 2},
+      2: {},
+    });
+    expect(dfa.getAcceptingStateNumbers()).toEqual(new Set([1, 2]));
+
+    // Stays the same, already minimal.
+    dfa.minimize();
+
+    expect(dfa.getTransitionTable()).toEqual({
+      1: {a: 2},
+      2: {},
+    });
+    expect(dfa.getAcceptingStateNumbers()).toEqual(new Set([1, 2]));
+  });
+
+  it('matches from a combined start state', () => {
+    // (a|b)c
+    const dfa = new DFA(alt(or(char('a'), char('b')), char('c')));
+
+    expect(dfa.matches('ac')).toBe(true);
+    expect(dfa.matches('bc')).toBe(true);
+
+    expect(dfa.matches('')).toBe(false);
+    expect(dfa.matches('a')).toBe(false);
+    expect(dfa.matches('c')).toBe(false);
+
+    dfa.minimize();
+
+    expect(dfa.matches('ac')).toBe(true);
+    expect(dfa.matches('bc')).toBe(true);
+
+    expect(dfa.matches('')).toBe(false);
+    expect(dfa.matches('a')).toBe(false);
+    expect(dfa.matches('c')).toBe(false);
   });
 
 });
