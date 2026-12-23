@@ -912,7 +912,7 @@ function getRange(text) {
  * Checks class range
  */
 function checkClassRange(from, to) {
-  if (from.kind === 'control' || to.kind === 'control' || (!isNaN(from.codePoint) && !isNaN(to.codePoint) && from.codePoint > to.codePoint)) {
+  if (!isNaN(from.codePoint) && !isNaN(to.codePoint) && from.codePoint > to.codePoint) {
     throw new SyntaxError(`Range ${from.value}-${to.value} out of order in character class`);
   }
 }
@@ -1009,6 +1009,12 @@ function Char(value, kind, loc) {
       }
       break;
     }
+    case 'control': {
+      // \cA - \cZ, \ca - \cz
+      codePoint = value.charCodeAt(2) % 32;
+      symbol = String.fromCodePoint(codePoint);
+      break;
+    }
     case 'meta': {
       switch (value) {
         case '\\t':
@@ -1034,9 +1040,7 @@ function Char(value, kind, loc) {
         case '\\b':
           symbol = '\b';
           codePoint = symbol.codePointAt(0);
-        case '\\0':
-          symbol = '\0';
-          codePoint = 0;
+          break;
         case '.':
           symbol = '.';
           codePoint = NaN;

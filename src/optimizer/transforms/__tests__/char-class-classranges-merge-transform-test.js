@@ -10,6 +10,11 @@ const charClassClassrangesMerge = require('../char-class-classranges-merge-trans
 
 describe('char-class-classranges-merge', () => {
 
+  it('sorts control chars by their code points', () => {
+    const re = transform('/[a\\cA-]/', [charClassClassrangesMerge]);
+    expect(re.toString()).toBe('/[\\cAa-]/');
+  });
+
   it('merges chars in meta', () => {
     let re = transform(/[\wa_z]/, [
       charClassClassrangesMerge,
