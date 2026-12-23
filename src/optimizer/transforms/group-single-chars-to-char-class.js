@@ -12,6 +12,7 @@
  * [12]|3|4 -> [1234]
  * (a|b|c) -> ([abc])
  * (?:a|b|c) -> [abc]
+ * (?:a|b|]) -> [\]ab]
  */
 module.exports = {
   Disjunction(path) {
@@ -31,7 +32,7 @@ module.exports = {
       type: 'CharacterClass',
       expressions: Array.from(charset.keys())
         .sort()
-        .map(key => charset.get(key)),
+        .map(key => escapeInCharClass(charset.get(key))),
     };
 
     handlers[parent.type](path.getParent(), characterClass);
@@ -55,6 +56,16 @@ const handlers = {
     }
   },
 };
+
+/**
+ * A bare ] is fine outside of a class, but would close the new class.
+ */
+function escapeInCharClass(node) {
+  if (node.kind === 'simple' && node.value === ']') {
+    return Object.assign({}, node, {escaped: true});
+  }
+  return node;
+}
 
 function shouldProcess(expression, charset) {
   if (!expression) {

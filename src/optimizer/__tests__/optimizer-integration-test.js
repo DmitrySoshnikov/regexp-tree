@@ -208,4 +208,11 @@ describe('optimizer-integration-test', () => {
       '/(?:(?<=a)){3}/'
     );
   });
+
+  it('keeps ] when a disjunction becomes a char class', () => {
+    expect(optimizer.optimize('/(?:a|b|])/').toString()).toBe('/[\\]ab]/');
+    // The class is not shorter here.
+    expect(optimizer.optimize('/a|b|]/').toString()).toBe('/a|b|]/');
+    expect(optimizer.optimize('/\\x2f|\\x5d/').toString()).toBe('/\\/|]/');
+  });
 });

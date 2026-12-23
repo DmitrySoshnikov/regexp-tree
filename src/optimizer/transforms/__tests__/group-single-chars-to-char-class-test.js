@@ -58,4 +58,16 @@ describe('(a|b|c) -> ([abc])', () => {
     const re = transform(/(_|[^\s\w])/g, [singleCharsGroupToCharClass]);
     expect(re.toString()).toBe('/(_|[^\\s\\w])/g');
   });
+
+  it('escapes ] in the new char class', () => {
+    [
+      ['/a|b|]/', '/[\\]ab]/'],
+      ['/(]|a)/', '/([\\]a])/'],
+      ['/(?:[a\\]]|])/', '/[\\]a]/'],
+      ['/\\]|a/u', '/[\\]a]/u'],
+    ].forEach(([original, expected]) => {
+      const re = transform(original, [singleCharsGroupToCharClass]);
+      expect(re.toString()).toBe(expected);
+    });
+  });
 });
