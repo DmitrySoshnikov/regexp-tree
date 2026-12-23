@@ -13,11 +13,22 @@ function gen(node) {
 }
 
 /**
+ * Whether a whole regexp without the `u` flag is being generated. The flags
+ * are not known when generating a separate node.
+ */
+let isNonUnicode = false;
+
+/**
  * AST handler.
  */
 const generator = {
   RegExp(node) {
-    return `/${gen(node.body)}/${node.flags}`;
+    isNonUnicode = !node.flags.includes('u');
+    try {
+      return `/${gen(node.body)}/${node.flags}`;
+    } finally {
+      isNonUnicode = false;
+    }
   },
 
   Alternative(node) {
@@ -97,6 +108,14 @@ const generator = {
     if (!node.negative && isLeadingCaret(node.expressions[0])) {
       expressions[0] = '\\' + expressions[0];
     }
+
+    // Same for a `-` that would make a range with its neighbors: an unescaped
+    // `-` between two chars, or a range that starts with it (`--a`).
+    node.expressions.forEach((expression, i) => {
+      if (isAmbiguousDash(node.expressions, i)) {
+        expressions[i] = '\\' + expressions[i];
+      }
+    });
 
     const body = expressions.join('');
 
@@ -189,12 +208,69 @@ const generator = {
  * appears first in a non-negative character class.
  */
 function isLeadingCaret(node) {
+  if (node != null && node.type === 'ClassRange') {
+    return isLeadingCaret(node.from);
+  }
+
   return (
     node != null &&
     node.type === 'Char' &&
     node.kind === 'simple' &&
     node.value === '^' &&
     !node.escaped
+  );
+}
+
+/**
+ * Whether an element of a character class starts with an unescaped literal
+ * `-` that would be parsed back as a range between its neighbors.
+ */
+function isAmbiguousDash(expressions, index) {
+  const node = expressions[index];
+  const previous = expressions[index - 1];
+
+  // `[-a]`, and `[a-c-e]` are fine.
+  if (!previous || previous.type === 'ClassRange') {
+    return false;
+  }
+
+  if (node.type === 'ClassRange') {
+    return isDash(node.from);
+  }
+
+  const next = expressions[index + 1];
+
+  // `[a-]` is fine.
+  if (!isDash(node) || next == null) {
+    return false;
+  }
+
+  // `[\w-a]`, and `[a-\w]` are fine too, but only without the `u` flag.
+  return !(
+    isNonUnicode &&
+    next.type !== 'ClassRange' &&
+    (isClassEscape(previous) || isClassEscape(next))
+  );
+}
+
+function isDash(node) {
+  return (
+    node.type === 'Char' &&
+    node.kind === 'simple' &&
+    node.value === '-' &&
+    !node.escaped
+  );
+}
+
+/**
+ * `\d`, `\w`, `\s`, `\p{...}`, etc: can't be a boundary of a range.
+ */
+function isClassEscape(node) {
+  return (
+    node.type === 'UnicodeProperty' ||
+    (node.type === 'Char' &&
+      node.kind === 'meta' &&
+      /^\\[dws]$/i.test(node.value))
   );
 }
 

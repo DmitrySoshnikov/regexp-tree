@@ -115,4 +115,9 @@ describe('e -> e', () => {
     const re = transform('/[\\{\\}]/u', [charUnescape]);
     expect(re.toString()).toBe('/[{}]/u');
   });
+
+  it('preserves the escape of a caret that starts a class range', () => {
+    const re = transform('/[\\^-z]/', [charUnescape]);
+    expect(re.toString()).toBe('/[\\^-z]/');
+  });
 });

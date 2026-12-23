@@ -237,4 +237,13 @@ describe('char-class-classranges-merge', () => {
     expect(re.toString()).toBe('/[^a]/');
   });
 
+  it('does not change the class when a range starts with `^` or `-`', () => {
+    [
+      ['/[}^-z]/', '/[\\^-z}]/'],
+      ['/[--_(]/', '/[(\\--_]/'],
+    ].forEach(([original, expected]) => {
+      const re = transform(original, [charClassClassrangesMerge]);
+      expect(re.toString()).toBe(expected);
+    });
+  });
 });
