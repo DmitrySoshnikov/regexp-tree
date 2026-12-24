@@ -51,7 +51,9 @@ function astTraverse(root, options = {}) {
         }
       }
 
-      for (let prop in node) if (node.hasOwnProperty(prop)) {
+      const props = node ? Object.keys(node) : [];
+      for (let i = 0; i < props.length; i++) {
+        const prop = props[i];
         if (skipProperty ? skipProperty(prop, node) : prop[0] === '$') {
           continue;
         }
@@ -85,8 +87,8 @@ function astTraverse(root, options = {}) {
           NodePath.traversingIndexStack.pop();
         }
 
-        // Simple node.
-        else {
+        // Simple node (primitive values can't be nodes).
+        else if (child && typeof child === 'object') {
           visit(child, node, prop);
         }
       }
