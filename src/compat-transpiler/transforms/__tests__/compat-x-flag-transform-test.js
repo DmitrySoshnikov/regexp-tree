@@ -17,4 +17,10 @@ describe('compat-x-flag-transform', () => {
     expect(re.toString()).toBe('/foo/');
   });
 
+  it('removes escapes needed only for the `x` flag', () => {
+    const re = transform('/a\\ b\\#c/xu', [compatXFlagTransform]);
+
+    expect(re.toString()).toBe('/a b#c/u');
+    expect(re.toRegExp().test('a b#c')).toBe(true);
+  });
 });
