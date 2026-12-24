@@ -96,4 +96,34 @@ describe('\\b\\b\\b -> (?:\\b){3}', () => {
     }
   });
 
+  it('ignores empty groups', () => {
+    ['/a(?:)b/', '/a(?:)?/', '/aa(?:)*?/', '/(?:)?a/', '/a+(?:)/'].forEach(
+      source => {
+        const re = transform(source, [combineRepeatingPatterns]);
+        expect(() => re.toRegExp()).not.toThrow();
+      }
+    );
+
+    const re = transform('/aa(?:)*b/', [combineRepeatingPatterns]);
+    expect(re.toString()).toBe('/a{2}(?:)*b/');
+  });
+
+  it('compares only the nodes it needs to in a long pattern', () => {
+    let source = '';
+    for (let i = 0; i < 200; i++) {
+      source += String.fromCodePoint(0x4e00 + i);
+    }
+
+    // All chars are different, so each comparison stops at the first node.
+    const stringify = jest.spyOn(JSON, 'stringify');
+    const re = transform(`/${source}/`, [combineRepeatingPatterns]);
+    const size = stringify.mock.calls.reduce(
+      (sum, [node]) => sum + (node.expressions ? node.expressions.length : 1),
+      0
+    );
+    stringify.mockRestore();
+
+    expect(re.toString()).toBe(`/${source}/`);
+    expect(size).toBeLessThan(2 * 200 * 200);
+  });
 });

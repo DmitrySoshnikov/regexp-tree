@@ -46,6 +46,21 @@ module.exports = {
   },
 };
 
+// Whether the last `length` expressions up to `index` equal to `length`
+// expressions before them. Compares node by node, starting from the end,
+// so usually it stops at the first pair.
+function isRepeated(expressions, index, length) {
+  for (let i = 0; i < length; i++) {
+    const right = NodePath.getForNode(expressions[index - i]);
+    const left = NodePath.getForNode(expressions[index - i - length]);
+
+    if (!right.hasEqualSource(left)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 // abcabc -> (?:abc){2}
 function combineRepeatingPatternLeft(alternative, child, index) {
   const {node} = alternative;
@@ -55,24 +70,19 @@ function combineRepeatingPatternLeft(alternative, child, index) {
 
   while (i < nbPossibleLengths) {
     const startIndex = index - 2 * i - 1;
-    let right, left;
 
-    if (i === 0) {
-      right = child;
-      left = alternative.getChild(startIndex);
-    } else {
-      right = NodePath.getForNode({
-        type: 'Alternative',
-        expressions: [...node.expressions.slice(index - i, index), child.node],
-      });
+    if (isRepeated(node.expressions, index, i + 1)) {
+      const right =
+        i === 0
+          ? child
+          : NodePath.getForNode({
+              type: 'Alternative',
+              expressions: [
+                ...node.expressions.slice(index - i, index),
+                child.node,
+              ],
+            });
 
-      left = NodePath.getForNode({
-        type: 'Alternative',
-        expressions: [...node.expressions.slice(startIndex, index - i)],
-      });
-    }
-
-    if (right.hasEqualSource(left)) {
       for (let j = 0; j < 2 * i + 1; j++) {
         alternative.getChild(startIndex).remove();
       }
@@ -132,14 +142,19 @@ function combineWithPreviousRepetition(alternative, child, index) {
         if (right.node.type === 'Group' && !right.node.capturing) {
           right = right.getChild();
         }
-      } else {
+      } else if (
+        left &&
+        left.node.type === 'Alternative' &&
+        left.node.expressions.length === index - i
+      ) {
         right = NodePath.getForNode({
           type: 'Alternative',
           expressions: [...node.expressions.slice(i + 1, index + 1)],
         });
       }
 
-      if (left.hasEqualSource(right)) {
+      // An empty group has no child: /a(?:)?b/.
+      if (left && right && left.hasEqualSource(right)) {
         for (let j = i; j < index; j++) {
           alternative.getChild(i + 1).remove();
         }
@@ -167,6 +182,11 @@ function combineRepetitionWithPrevious(alternative, child, index) {
       right = right.getChild();
     }
 
+    // An empty group has no child: /a(?:)?/.
+    if (!right) {
+      return index;
+    }
+
     let rightLength;
     if (right.node.type === 'Alternative') {
       rightLength = right.node.expressions.length;
@@ -182,7 +202,7 @@ function combineRepetitionWithPrevious(alternative, child, index) {
       }
     }
 
-    if (left.hasEqualSource(right)) {
+    if (left && left.hasEqualSource(right)) {
       for (let j = index - rightLength; j < index; j++) {
         alternative.getChild(index - rightLength).remove();
       }
