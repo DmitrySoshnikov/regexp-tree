@@ -151,20 +151,32 @@ class DFA {
       }
     }
 
-    return (this._transitionTable = this._remapStateNumbers(dfaTable));
+    return (this._transitionTable = this._remapStateNumbers(
+      dfaTable,
+      startState.join(',')
+    ));
   }
 
   /**
    * Remaps state numbers in the resulting table:
    * combined states '1,2,3' -> 1, '3,4' -> 2, etc.
+   *
+   * The start state is always 1.
    */
-  _remapStateNumbers(calculatedDFATable) {
+  _remapStateNumbers(calculatedDFATable, startStateLabel) {
     const newStatesMap = {};
 
     this._originalTransitionTable = calculatedDFATable;
     const transitionTable = {};
 
-    Object.keys(calculatedDFATable).forEach((originalNumber, newNumber) => {
+    // The start state is not necessarily the first key: integer keys, such as
+    // '2', are enumerated before the combined ones, such as '1,2'.
+    const originalNumbers = new Set([
+      startStateLabel,
+      ...Object.keys(calculatedDFATable),
+    ]);
+
+    [...originalNumbers].forEach((originalNumber, newNumber) => {
       newStatesMap[originalNumber] = newNumber + 1;
     });
 
