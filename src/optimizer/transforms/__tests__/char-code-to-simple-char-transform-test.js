@@ -116,4 +116,20 @@ describe('char-code-to-simple-char', () => {
     expect(re.toString()).toBe('/\\[\\(\\)\\^\\$\\.\\\\\\|\\{/u');
   });
 
+  it('escapes ] with the u flag', () => {
+    let re = transform('/\\u005d\\u{5d}[\\u005d]/u', [charCodeToSimpleChar]);
+    expect(re.toString()).toBe('/\\]\\][\\]]/u');
+    expect(() => re.toRegExp()).not.toThrow();
+
+    re = transform('/\\u005d/', [charCodeToSimpleChar]);
+    expect(re.toString()).toBe('/]/');
+  });
+
+  it('escapes space and # with the x flag', () => {
+    let re = transform('/a\\x20\\x23b[\\x20\\x23]/x', [charCodeToSimpleChar]);
+    expect(re.toString()).toBe('/a\\ \\#b[ #]/x');
+
+    re = transform('/a\\x20\\x23b/', [charCodeToSimpleChar]);
+    expect(re.toString()).toBe('/a #b/');
+  });
 });

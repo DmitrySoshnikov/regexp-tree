@@ -69,4 +69,24 @@ describe('char-class-to-single-char', () => {
     const re = transform('/(.)\\2[0]/', [charClassToSingleChar]);
     expect(re.toString()).toBe('/(.)\\2[0]/');
   });
+
+  it('does not leave an escaped dash with the u flag', () => {
+    let re = transform('/[\\-]a/u', [charClassToSingleChar]);
+    expect(re.toString()).toBe('/-a/u');
+    expect(() => re.toRegExp()).not.toThrow();
+
+    re = transform('/[\\-]a/', [charClassToSingleChar]);
+    expect(re.toString()).toBe('/\\-a/');
+  });
+
+  it('keeps white space and # with the x flag', () => {
+    let re = transform('/a[ ]b[#]c/x', [charClassToSingleChar]);
+    expect(re.toString()).toBe('/a\\ b\\#c/x');
+
+    re = transform('/a[\t]b/x', [charClassToSingleChar]);
+    expect(re.toString()).toBe('/a[\t]b/x');
+
+    re = transform('/a[ ]b[#]c/', [charClassToSingleChar]);
+    expect(re.toString()).toBe('/a b#c/');
+  });
 });
