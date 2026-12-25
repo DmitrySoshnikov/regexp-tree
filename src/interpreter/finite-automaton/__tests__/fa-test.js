@@ -53,6 +53,25 @@ describe('fa', () => {
     expect(fa.test(/a*b/, 'a')).toBe(false);
   });
 
+  it('test nested repetitions', () => {
+    expect(fa.test(/(a+b)?/, '')).toBe(true);
+    expect(fa.test(/(a+b)?/, 'aab')).toBe(true);
+    expect(fa.test(/(a+b)?/, 'a')).toBe(false);
+
+    expect(fa.test(/(a*b)?/, 'aab')).toBe(true);
+    expect(fa.test(/(a*b)?/, 'a')).toBe(false);
+
+    expect(fa.test(/(ab*)*/, 'aab')).toBe(true);
+    expect(fa.test(/(ab*)*/, 'b')).toBe(false);
+
+    expect(fa.test(/(a?|b)*/, 'ab')).toBe(true);
+    expect(fa.test(/(a?|b)*/, 'bba')).toBe(true);
+    expect(fa.test(/(a?|b)*/, 'abc')).toBe(false);
+
+    expect(fa.test(/(a|(bc+)?)*/, 'abcc')).toBe(true);
+    expect(fa.test(/(a|(bc+)?)*/, 'ac')).toBe(false);
+  });
+
   it('builders', () => {
     const {
       alt,
