@@ -913,9 +913,9 @@ Node:
 {
   type: 'Char',
   value: '\\cx',
-  symbol: undefined,
+  symbol: '\u0018',
   kind: 'control',
-  codePoint: NaN
+  codePoint: 24
 }
 ```
 

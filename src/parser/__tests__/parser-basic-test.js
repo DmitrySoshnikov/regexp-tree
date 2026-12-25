@@ -1033,6 +1033,26 @@ describe('basic', () => {
     });
   });
 
+  it('control chars and backspace have code points', () => {
+    const {expressions} = parser.parse('/[\\cA\\cj\\b]/').body;
+
+    expect(expressions.map(({symbol, codePoint}) => [symbol, codePoint])).toEqual(
+      [['\x01', 1], ['\n', 10], ['\b', 8]]
+    );
+  });
+
+  it('class ranges with control chars', () => {
+    ['/[\\cA-\\cZ]/', '/[\\cA-z]/', '/[\\0-\\cA]/', '/[\\b-a]/'].forEach(
+      source => {
+        expect(parser.parse(source).body.expressions[0].type).toBe('ClassRange');
+      }
+    );
+
+    expect(() => parser.parse('/[\\cB-\\cA]/')).toThrowError(SyntaxError);
+    expect(() => parser.parse('/[a-\\cA]/')).toThrowError(SyntaxError);
+    expect(() => parser.parse('/[a-\\b]/')).toThrowError(SyntaxError);
+  });
+
   it('hex escape', () => {
     expect(re(/\x33/)).toEqual({
       type: 'RegExp',

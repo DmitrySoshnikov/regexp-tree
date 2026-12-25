@@ -57,10 +57,9 @@ module.exports = {
 /**
  * Sorts expressions in char class in the following order:
  * - meta chars, ordered alphabetically by value
- * - chars (except `control` kind) and class ranges, ordered alphabetically (`from` char is used for class ranges)
+ * - chars and class ranges, ordered alphabetically (`from` char is used for class ranges)
  * - if ambiguous, class range comes before char
  * - if ambiguous between two class ranges, orders alphabetically by `to` char
- * - control chars, ordered alphabetically by value
  * @param {Object} a - Left Char or ClassRange node
  * @param {Object} b - Right Char or ClassRange node
  * @returns {number}
@@ -84,7 +83,7 @@ function sortCharClass(a, b) {
     if (a.type === 'ClassRange' && b.type === 'ClassRange') {
       return getSortValue(a.to) - getSortValue(b.to);
     }
-    if ((isMeta(a) && isMeta(b)) || (isControl(a) && isControl(b))) {
+    if (isMeta(a) && isMeta(b)) {
       return a.value < b.value ? -1 : 1;
     }
   }
@@ -101,9 +100,6 @@ function getSortValue(expression) {
   }
   if (expression.type === 'Char') {
     if (expression.value === '-') {
-      return Infinity;
-    }
-    if (expression.kind === 'control') {
       return Infinity;
     }
     if (expression.kind === 'meta' && isNaN(expression.codePoint)) {
@@ -132,14 +128,6 @@ function isMeta(expression, value = null) {
     expression.kind === 'meta' &&
     (value ? expression.value === value : /^\\[dws]$/i.test(expression.value))
   );
-}
-
-/**
- * @param {Object} expression - Char or ClassRange node
- * @returns {boolean}
- */
-function isControl(expression) {
-  return expression.type === 'Char' && expression.kind === 'control';
 }
 
 /**
