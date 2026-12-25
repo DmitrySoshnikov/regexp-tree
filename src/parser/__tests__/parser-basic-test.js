@@ -24,6 +24,24 @@ describe('basic', () => {
     });
   });
 
+  it('astral char with the u flag is a single char', () => {
+    const char = {
+      type: 'Char',
+      value: '\u{1f680}',
+      symbol: '\u{1f680}',
+      kind: 'simple',
+      codePoint: 0x1f680,
+    };
+
+    expect(parser.parse('/\u{1f680}/u').body).toEqual(char);
+    expect(parser.parse('/[\u{1f680}]/u').body.expressions).toEqual([char]);
+    expect(parser.parse('/\u{1f680}+/u').body.expression).toEqual(char);
+    expect(parser.parse('/[\u{1f680}-\u{1f681}]/u').body.expressions[0].from).toEqual(char);
+
+    // Two code units without the flag.
+    expect(parser.parse('/\u{1f680}/').body.expressions.length).toBe(2);
+  });
+
   it('parens char', () => {
     expect(re(/\(\)/)).toEqual({
       type: 'RegExp',

@@ -81,6 +81,8 @@ NAME                    \w+
 <x,xu>'#'[^\n]+                      /* skip comments */
 <x,xu>\s+                            /* skip whitespace */
 
+<u,xu,u_class>[\ud800-\udbff][\udc00-\udfff] return 'CHAR'
+
 <class,u_class>'-'                   return 'DASH'
 <class,u_class>'/'                   return 'CHAR'
 <class,u_class>'#'                   return 'CHAR'
