@@ -32,7 +32,20 @@ const generator = {
   },
 
   Alternative(node) {
-    return (node.expressions || []).map(gen).join('');
+    const expressions = node.expressions || [];
+
+    return expressions
+      .map((expression, i) => {
+        const source = gen(expression);
+        const next = expressions[i + 1];
+
+        // Keep `(a)(?:\1)0` or `(?:\0)1` from turning into `(a)\10` or `\01`.
+        // A quantifier may follow the digit, so wrap the escape, not the digit.
+        return next && absorbsDigit(expression) && /^\d/.test(gen(next))
+          ? `(?:${source})`
+          : source;
+      })
+      .join('');
   },
 
   Disjunction(node) {
@@ -100,6 +113,19 @@ const generator = {
 
   CharacterClass(node) {
     const expressions = node.expressions.map(gen);
+
+    // Keep `[\0\x31]` from turning into `[\01]`.
+    for (let i = 1; i < expressions.length; i++) {
+      const previous = node.expressions[i - 1];
+
+      if (
+        /^\d/.test(expressions[i]) &&
+        absorbsDigit(previous.type === 'ClassRange' ? previous.to : previous)
+      ) {
+        const digit = expressions[i][0];
+        expressions[i] = `\\x3${digit}${expressions[i].slice(1)}`;
+      }
+    }
 
     // A non-negative class whose first element is a literal `^` must escape
     // it, otherwise the generated `[^...]` is parsed back as a negative class.
@@ -202,6 +228,19 @@ const generator = {
     return `\\${escapeChar}{${namePart}${node.value}}`;
   },
 };
+/**
+ * Whether the source of a node ends with a numeric escape that would absorb
+ * a digit that comes after it: `\1`, `\12`, `\0`.
+ */
+function absorbsDigit(node) {
+  return (
+    ((node.type === 'Backreference' && node.kind === 'number') ||
+      (node.type === 'Char' &&
+        (node.kind === 'decimal' || node.kind === 'oct'))) &&
+    /^\\\d{1,2}$/.test(gen(node))
+  );
+}
+
 
 /**
  * Whether a node is an unescaped literal `^` char, which is special when it
