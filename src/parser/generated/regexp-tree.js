@@ -278,15 +278,7 @@ const productions = [[-1,1,(_1,_1loc) => { __loc = yyloc(_1loc, _1loc);__ = _1 }
 [19,1,(_1,_1loc) => { __loc = yyloc(_1loc, _1loc); __ = [_1]  }],
 [19,2,(_1,_2,_1loc,_2loc) => { __loc = yyloc(_1loc, _2loc); __ = [_1].concat(_2)  }],
 [19,4,(_1,_2,_3,_4,_1loc,_2loc,_3loc,_4loc) => { __loc = yyloc(_1loc, _4loc);
-      checkClassRange(_1, _3);
-
-      __ = [
-        Node({
-          type: 'ClassRange',
-          from: _1,
-          to: _3,
-        }, loc(_1loc, _3loc))
-      ];
+      __ = ClassRange(_1, _3, _1loc, _2loc, _3loc);
 
       if (_4) {
         __ = __.concat(_4);
@@ -295,15 +287,7 @@ const productions = [[-1,1,(_1,_1loc) => { __loc = yyloc(_1loc, _1loc);__ = _1 }
 [20,1,(_1,_1loc) => { __loc = yyloc(_1loc, _1loc);__ = _1 }],
 [20,2,(_1,_2,_1loc,_2loc) => { __loc = yyloc(_1loc, _2loc); __ = [_1].concat(_2)  }],
 [20,4,(_1,_2,_3,_4,_1loc,_2loc,_3loc,_4loc) => { __loc = yyloc(_1loc, _4loc);
-      checkClassRange(_1, _3);
-
-      __ = [
-        Node({
-          type: 'ClassRange',
-          from: _1,
-          to: _3,
-        }, loc(_1loc, _3loc)),
-      ];
+      __ = ClassRange(_1, _3, _1loc, _2loc, _3loc);
 
       if (_4) {
         __ = __.concat(_4);
@@ -864,6 +848,11 @@ let namedGroups = {};
  */
 let parsingString = '';
 
+/**
+ * Whether the pattern has the `u` flag.
+ */
+let hasUFlag = false;
+
 yyparse.onParseBegin = (string, lexer) => {
   parsingString = string;
   capturingGroupsCount = 0;
@@ -882,6 +871,8 @@ yyparse.onParseBegin = (string, lexer) => {
       lexer.pushState('u');
     }
   }
+
+  hasUFlag = flags.includes('u');
 };
 
 /**
@@ -915,6 +906,40 @@ function checkClassRange(from, to) {
   if (!isNaN(from.codePoint) && !isNaN(to.codePoint) && from.codePoint > to.codePoint) {
     throw new SyntaxError(`Range ${from.value}-${to.value} out of order in character class`);
   }
+}
+
+/**
+ * Whether a node is a class escape, which can't be a boundary of a range:
+ * \d, \w, \s, \p{...}, etc.
+ */
+function isClassEscape(node) {
+  return node.type === 'UnicodeProperty' ||
+    (node.kind === 'meta' && /^\\[dws]$/i.test(node.value));
+}
+
+/**
+ * Creates class range entries: usually a single `ClassRange` node.
+ *
+ * In `[\w-z]` the `-` is a literal char, i.e. it's the same as `[\w\-z]`.
+ * With the `u` flag it's a syntax error.
+ */
+function ClassRange(from, to, fromLoc, dashLoc, toLoc) {
+  if (isClassEscape(from) || isClassEscape(to)) {
+    if (hasUFlag) {
+      throw new SyntaxError('Invalid class escape in a character class range');
+    }
+    return [from, Char('-', 'simple', dashLoc), to];
+  }
+
+  checkClassRange(from, to);
+
+  return [
+    Node({
+      type: 'ClassRange',
+      from,
+      to,
+    }, loc(fromLoc, toLoc)),
+  ];
 }
 
 // ---------------------- Unicode property -------------------------------------------
