@@ -192,4 +192,41 @@ describe('generator-basic', () => {
     test(/a{1,}?/);
     test(/a{1,3}?/);
   });
+
+  it('escapes a leading caret of a class range', () => {
+    const ast = parser.parse('/[\\^-z]/');
+    ast.body.expressions[0].from.escaped = false;
+    expect(generator.generate(ast)).toBe('/[\\^-z]/');
+
+    test('/[a^-z]/');
+    test('/[^^-z]/');
+  });
+
+  it('escapes a dash that would make a range', () => {
+    // Swap the first two entries, as sorting in the optimizer may do.
+    function swap(source) {
+      const ast = parser.parse(source);
+      const {expressions} = ast.body;
+      [expressions[0], expressions[1]] = [expressions[1], expressions[0]];
+      return generator.generate(ast);
+    }
+
+    expect(swap('/[-ab]/')).toBe('/[a\\-b]/');
+    expect(swap('/[--_a]/')).toBe('/[a\\--_]/');
+
+    // Between a class escape and a range.
+    expect(swap('/[-\\wa-c]/')).toBe('/[\\w\\-a-c]/');
+    // `[\w-a]` is invalid with the `u` flag.
+    expect(swap('/[-\\wa]/')).toBe('/[\\w-a]/');
+    expect(swap('/[-\\wa]/u')).toBe('/[\\w\\-a]/u');
+
+    // Not ambiguous.
+    test('/[-a]/');
+    test('/[\\w-a]/');
+    test('/[a-]/');
+    test('/[a\\-b]/');
+    test('/[a-c-e]/');
+    test('/[a-c--e]/');
+    test('/[--a]/');
+  });
 });
