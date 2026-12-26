@@ -215,4 +215,14 @@ describe('optimizer-integration-test', () => {
     expect(optimizer.optimize('/a|b|]/').toString()).toBe('/a|b|]/');
     expect(optimizer.optimize('/\\x2f|\\x5d/').toString()).toBe('/\\/|]/');
   });
+
+  it('keeps references to groups that come later', () => {
+    // `[\1a]` would match the char U+0001 instead.
+    expect(optimizer.optimize('/(?:\\1|a)(b)/').toString()).toBe(
+      '/(?:\\1|a)(b)/'
+    );
+    expect(optimizer.optimize('/\\k<x>(?<x>a)/').toString()).toBe(
+      '/\\k<x>(?<x>a)/'
+    );
+  });
 });
