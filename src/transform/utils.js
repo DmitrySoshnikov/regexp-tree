@@ -75,7 +75,7 @@ function increaseQuantifierByOne(quantifier) {
   } else if (quantifier.kind === 'Range') {
 
     quantifier.from += 1;
-    if (quantifier.to) {
+    if (quantifier.to !== undefined) {
       quantifier.to += 1;
     }
 

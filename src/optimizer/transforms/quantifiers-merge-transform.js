@@ -71,7 +71,7 @@ module.exports = {
 
       node.quantifier.kind = 'Range';
       node.quantifier.from = previousSiblingFrom + nodeFrom;
-      if (previousSiblingTo && nodeTo) {
+      if (previousSiblingTo !== undefined && nodeTo !== undefined) {
         node.quantifier.to = previousSiblingTo + nodeTo;
       } else {
         delete node.quantifier.to;
@@ -101,7 +101,7 @@ function isGreedyOpenRange(quantifier) {
     (
       quantifier.kind === '+' ||
       quantifier.kind === '*' ||
-      (quantifier.kind === 'Range' && !quantifier.to)
+      (quantifier.kind === 'Range' && quantifier.to === undefined)
     );
 }
 
@@ -116,9 +116,7 @@ function extractFromTo(quantifier) {
     to = 1;
   } else {
     from = quantifier.from;
-    if (quantifier.to) {
-      to = quantifier.to;
-    }
+    to = quantifier.to;
   }
   return {from, to};
 }

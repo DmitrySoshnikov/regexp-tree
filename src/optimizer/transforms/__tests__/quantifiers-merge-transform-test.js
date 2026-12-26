@@ -70,6 +70,18 @@ describe('merge quantifiers with simple previous sibling', () => {
     expect(re2.toString()).toBe('/a{4,}?/');
   });
 
+  it('aa{0} -> a{1}', () => {
+    const re = transform(/aa{0}/, [
+      quantifiersMerge
+    ]);
+    expect(re.toString()).toBe('/a{1}/');
+
+    const re2 = transform(/aa{0}?/, [
+      quantifiersMerge
+    ]);
+    expect(re2.toString()).toBe('/a{1}?/');
+  });
+
   it('aa{3,5} -> a{4,6}', () => {
     const re = transform(/aa{3,5}/, [
       quantifiersMerge
@@ -121,6 +133,23 @@ describe('merge closed greedy quantifier with closed greedy quantifier', () => {
       quantifiersMerge
     ]);
     expect(re.toString()).toBe('/a{4}/');
+  });
+
+  it('a{0}', () => {
+    const re = transform(/a{0}a{2}/, [
+      quantifiersMerge
+    ]);
+    expect(re.toString()).toBe('/a{2}/');
+
+    const re2 = transform(/a?a{0}/, [
+      quantifiersMerge
+    ]);
+    expect(re2.toString()).toBe('/a{0,1}/');
+
+    const re3 = transform(/a{0}a{0}/, [
+      quantifiersMerge
+    ]);
+    expect(re3.toString()).toBe('/a{0}/');
   });
 
   it('a{2}a{1,2}', () => {
