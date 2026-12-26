@@ -201,6 +201,15 @@ let capturingGroupsCount = 0;
 let namedGroups = {};
 
 /**
+ * Names of all capturing groups of the pattern (`null` if a group is unnamed),
+ * in order of their numbers.
+ *
+ * In contrast to the two above, it also has the groups which are not parsed
+ * yet, so `\1(a)`, and `\k<x>(?<x>a)` can be resolved.
+ */
+let allGroups = [];
+
+/**
  * Parsing string.
  */
 let parsingString = '';
@@ -230,7 +239,38 @@ yyparse.onParseBegin = (string, lexer) => {
   }
 
   hasUFlag = flags.includes('u');
+
+  // An extra pass is needed only if there is something to resolve.
+  allGroups = /\\[1-9k]/.test(string) ? collectGroups(string, lexer) : [];
 };
+
+/**
+ * Runs the lexer through the whole string to collect the capturing groups,
+ * and resets it back to the beginning.
+ */
+function collectGroups(string, lexer) {
+  const groups = [];
+  const states = lexer.getStates().slice(1);
+
+  try {
+    while (lexer.hasMoreTokens()) {
+      const token = lexer.getNextToken();
+
+      if (token.type === 'L_PAREN') {
+        groups.push(null);
+      } else if (token.type === 'NAMED_CAPTURE_GROUP') {
+        groups.push(decodeUnicodeGroupName(token.value));
+      }
+    }
+  } catch (e) {
+    // An invalid token is reported when the parser gets to it.
+  }
+
+  lexer.initString(string);
+  states.forEach(state => lexer.pushState(state));
+
+  return groups;
+}
 
 /**
  * On shifting `(` remember its number to used on reduce.
@@ -475,10 +515,10 @@ function checkFlags(flags) {
  * Parses patterns like \1, \2, etc. either as a backreference
  * to a group, or a deciaml char code.
  */
-function GroupRefOrDecChar(text, textLoc) {
+function GroupRefOrDecChar(text, textLoc, groupsCount) {
   const reference = Number(text.slice(1));
 
-  if (reference > 0 && reference <= capturingGroupsCount) {
+  if (reference > 0 && reference <= groupsCount) {
     return Node({
       type: 'Backreference',
       kind: 'number',
@@ -562,15 +602,19 @@ function decodeUnicodeGroupName(name) {
  * to a named capturing group (if it presents), or parses it
  * as a list of char: `\k`, `<`, `f`, etc.
  */
-function NamedGroupRefOrChars(text, textLoc) {
+function NamedGroupRefOrChars(text, textLoc, groups) {
   const referenceRaw = text.slice(3, -1);
   const reference = decodeUnicodeGroupName(referenceRaw);
 
-  if (namedGroups.hasOwnProperty(reference)) {
+  const number = namedGroups.hasOwnProperty(reference)
+    ? namedGroups[reference]
+    : groups.indexOf(reference) + 1;
+
+  if (number > 0) {
     return Node({
       type: 'Backreference',
       kind: 'name',
-      number: namedGroups[reference],
+      number,
       reference,
       referenceRaw,
     }, textLoc);
@@ -836,6 +880,12 @@ Atom
   : SourceCharacter
   | CharacterClass
   | Group
+
+  | DEC_CODE
+    { $$ = GroupRefOrDecChar($1, @$, allGroups.length) }
+
+  | NAMED_GROUP_REF
+    { $$ = NamedGroupRefOrChars($1, @1, allGroups) }
   ;
 
 SourceCharacter
@@ -863,17 +913,11 @@ SourceCharacter
   | OCT_CODE
     { $$ = Char($1, 'oct', @$) }
 
-  | DEC_CODE
-    { $$ = GroupRefOrDecChar($1, @$) }
-
   | META_CHAR
     { $$ = Char($1, 'meta', @$) }
 
   | ANY
     { $$ = Char($1, 'meta', @$) }
-
-  | NAMED_GROUP_REF
-    { $$ = NamedGroupRefOrChars($1, @1) }
 
   ;
 
@@ -1071,4 +1115,11 @@ ClassAtomNoDash
 
   | ESC_b
     { $$ = Char($1, 'meta', @$) }
+
+  // As before, only the groups before the class are resolved here.
+  | DEC_CODE
+    { $$ = GroupRefOrDecChar($1, @$, capturingGroupsCount) }
+
+  | NAMED_GROUP_REF
+    { $$ = NamedGroupRefOrChars($1, @1, []) }
   ;

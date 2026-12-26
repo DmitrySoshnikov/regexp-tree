@@ -829,6 +829,82 @@ describe('basic', () => {
     });
   });
 
+  describe('references to groups that come later', () => {
+    const numeric = {
+      type: 'Backreference',
+      kind: 'number',
+      number: 1,
+      reference: 1,
+    };
+    const named = {
+      type: 'Backreference',
+      kind: 'name',
+      number: 1,
+      reference: 'x',
+      referenceRaw: 'x',
+    };
+
+    it('numeric', () => {
+      const {expressions} = parser.parse('/\\1(a)\\2/').body;
+
+      expect(expressions[0]).toEqual(numeric);
+      expect(expressions[2]).toMatchObject({type: 'Char', kind: 'decimal'});
+    });
+
+    it('named', () => {
+      const {expressions} = parser.parse('/\\k<x>(?<x>a)/').body;
+
+      expect(expressions).toHaveLength(2);
+      expect(expressions[0]).toEqual(named);
+    });
+
+    it('named, with a quantifier', () => {
+      const {expressions} = parser.parse('/\\k<x>*(?<x>a)/').body;
+
+      expect(expressions[0].type).toBe('Repetition');
+      expect(expressions[0].expression).toEqual(named);
+    });
+
+    it('inside of the group itself', () => {
+      const {expression} = parser.parse('/(?<x>a\\k<x>)/').body;
+
+      expect(expression.expressions[1]).toEqual(named);
+    });
+
+    it('counts only capturing groups', () => {
+      const isReference = regexp =>
+        parser.parse(regexp).body.expressions[0].type === 'Backreference';
+
+      expect(isReference('/\\1(?:a)/')).toBe(false);
+      expect(isReference('/\\1(?=a)/')).toBe(false);
+      expect(isReference('/\\1\\(a/')).toBe(false);
+      expect(isReference('/\\1[(]/')).toBe(false);
+      expect(isReference('/\\1a # (b)\n/x')).toBe(false);
+      expect(isReference('/\\1 # (\n(a)/x')).toBe(true);
+    });
+
+    it('is not a reference in a class', () => {
+      const {expressions} = parser.parse('/[\\1](a)/').body;
+
+      expect(expressions[0].expressions[0]).toMatchObject({
+        type: 'Char',
+        kind: 'decimal',
+      });
+    });
+
+    it('has a location', () => {
+      const {expressions} = parser.parse('/a\\k<x>(?<x>a)/', {
+        captureLocations: true,
+      }).body;
+
+      expect(expressions[1].loc).toEqual({
+        source: '\\k<x>',
+        start: {line: 1, column: 2, offset: 2},
+        end: {line: 1, column: 7, offset: 7},
+      });
+    });
+  });
+
   it('non-backreferences', () => {
     expect(re(/(?:a)\1\k<z>/)).toEqual({
       type: 'RegExp',
