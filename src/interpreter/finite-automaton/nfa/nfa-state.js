@@ -75,22 +75,20 @@ class NFAState extends State {
   /**
    * Returns an ε-closure for this state:
    * self + all states following ε-transitions.
+   *
+   * The closure is passed to the next states, so each state is visited once.
+   * We don't reuse closures of other states: in an ε-cycle they may not be
+   * complete yet.
    */
-  getEpsilonClosure() {
-    if (!this._epsilonClosure) {
-      const epsilonTransitions = this.getTransitionsOnSymbol(EPSILON);
-      const closure = this._epsilonClosure = new Set();
+  getEpsilonClosure(closure = new Set()) {
+    if (!closure.has(this)) {
       closure.add(this);
-      for (const nextState of epsilonTransitions) {
-        if (!closure.has(nextState)) {
-          closure.add(nextState);
-          const nextClosure = nextState.getEpsilonClosure();
-          nextClosure.forEach(state => closure.add(state));
-        }
+      for (const nextState of this.getTransitionsOnSymbol(EPSILON)) {
+        nextState.getEpsilonClosure(closure);
       }
     }
 
-    return this._epsilonClosure;
+    return closure;
   }
 }
 

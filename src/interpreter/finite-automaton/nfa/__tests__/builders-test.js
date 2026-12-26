@@ -213,4 +213,69 @@ describe('nfa-builders', () => {
     expect(aQuestion.matches('a')).toBe(true);
     expect(aQuestion.matches('aa')).toBe(false);
   });
+
+  it('kleene-closure of a fragment with a loop at its ends', () => {
+    // (a+b)*
+    const loopAtIn = rep(alt(plusRep(char('a')), char('b')));
+
+    expect(loopAtIn.matches('')).toBe(true);
+    expect(loopAtIn.matches('ab')).toBe(true);
+    expect(loopAtIn.matches('aabab')).toBe(true);
+
+    expect(loopAtIn.matches('a')).toBe(false);
+    expect(loopAtIn.matches('aba')).toBe(false);
+
+    // (ab+)*
+    const loopAtOut = rep(alt(char('a'), plusRep(char('b'))));
+
+    expect(loopAtOut.matches('')).toBe(true);
+    expect(loopAtOut.matches('ab')).toBe(true);
+    expect(loopAtOut.matches('abbab')).toBe(true);
+
+    expect(loopAtOut.matches('b')).toBe(false);
+    expect(loopAtOut.matches('bab')).toBe(false);
+  });
+
+  it('questionRep of a fragment with a loop at its ends', () => {
+    // (a+b)?
+    const loopAtIn = questionRep(alt(plusRep(char('a')), char('b')));
+
+    expect(loopAtIn.matches('')).toBe(true);
+    expect(loopAtIn.matches('ab')).toBe(true);
+    expect(loopAtIn.matches('aab')).toBe(true);
+
+    expect(loopAtIn.matches('a')).toBe(false);
+    expect(loopAtIn.matches('abab')).toBe(false);
+
+    // (ab+)?
+    const loopAtOut = questionRep(alt(char('a'), plusRep(char('b'))));
+
+    expect(loopAtOut.matches('')).toBe(true);
+    expect(loopAtOut.matches('ab')).toBe(true);
+    expect(loopAtOut.matches('abb')).toBe(true);
+
+    expect(loopAtOut.matches('b')).toBe(false);
+    expect(loopAtOut.matches('abab')).toBe(false);
+  });
+
+  it('optimized repetitions of other loops', () => {
+    // (a+)*, (a+)?: the loop is over the whole fragment.
+    const aPlus = plusRep(char('a'));
+
+    expect(rep(aPlus)).toBe(aPlus);
+    expect(questionRep(aPlus)).toBe(aPlus);
+
+    // (ab+c)?, (ab+c)*: the loop is in the middle.
+    const abPlusC = alt(char('a'), plusRep(char('b')), char('c'));
+
+    expect(questionRep(abPlusC)).toBe(abPlusC);
+    expect(abPlusC.matches('')).toBe(true);
+    expect(abPlusC.matches('abbc')).toBe(true);
+    expect(abPlusC.matches('ab')).toBe(false);
+    expect(abPlusC.matches('abcabc')).toBe(false);
+
+    expect(rep(abPlusC)).toBe(abPlusC);
+    expect(abPlusC.matches('abcabc')).toBe(true);
+    expect(abPlusC.matches('abcb')).toBe(false);
+  });
 });

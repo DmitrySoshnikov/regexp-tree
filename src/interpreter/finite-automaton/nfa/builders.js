@@ -133,10 +133,47 @@ function repExplicit(fragment) {
 }
 
 /**
+ * Whether only a part of a fragment can repeat at its `in`, or `out` state,
+ * e.g. `a+b`, or `ab+`.
+ *
+ * Such a fragment can't be skipped by an ε-transition from `in` to `out`:
+ * `a+b` is back in the `in` state after `a`, and only the `b` would be skipped.
+ *
+ * A repetition of the whole fragment, e.g. `a+`, is fine: this is just
+ * an ε-transition from `out` to `in`.
+ */
+function hasLoopAtEnds(fragment) {
+  const states = new Set([fragment.in, fragment.out]);
+
+  // The states found on the way are visited in the same loop.
+  for (const state of states) {
+    for (const [symbol, nextStates] of state.getTransitions()) {
+      for (const nextState of nextStates) {
+        const fromOut = state === fragment.out;
+        const toIn = nextState === fragment.in;
+        const isWholeLoop = fromOut && toIn && symbol === EPSILON;
+
+        if ((fromOut || toIn) && !isWholeLoop) {
+          return true;
+        }
+
+        states.add(nextState);
+      }
+    }
+  }
+
+  return false;
+}
+
+/**
  * Optimized Kleene-star: just adds ε-transitions from
  * input to the output, and back.
  */
 function rep(fragment) {
+  if (hasLoopAtEnds(fragment)) {
+    return repExplicit(fragment);
+  }
+
   fragment.in.addTransition(EPSILON, fragment.out);
   fragment.out.addTransition(EPSILON, fragment.in);
   return fragment;
@@ -156,6 +193,11 @@ function plusRep(fragment) {
  * the input to the output.
  */
 function questionRep(fragment) {
+  if (hasLoopAtEnds(fragment)) {
+    // a? is the same as a|ε
+    return or(fragment, e());
+  }
+
   fragment.in.addTransition(EPSILON, fragment.out);
   return fragment;
 }
