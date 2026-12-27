@@ -941,10 +941,10 @@ Node:
 
 ##### Decimal char-code
 
-Char-code:
+The NUL character, which is not followed by an octal digit:
 
 ```
-\42
+\0
 ```
 
 Node:
@@ -952,19 +952,19 @@ Node:
 ```js
 {
   type: 'Char',
-  value: '\\42',
-  symbol: '*',
+  value: '\\0',
+  symbol: '\0',
   kind: 'decimal',
-  codePoint: 42
+  codePoint: 0
 }
 ```
 
 ##### Octal char-code
 
-Char-code started with `\0`, followed by an octal number:
+Up to three octal digits, not greater than `\377`, which are not a [backreference](#backreferences) to an existing group:
 
 ```
-\073
+\73
 ```
 
 Node:
@@ -972,7 +972,7 @@ Node:
 ```js
 {
   type: 'Char',
-  value: '\\073',
+  value: '\\73',
   symbol: ';',
   kind: 'oct',
   codePoint: 59

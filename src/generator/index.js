@@ -41,7 +41,7 @@ const generator = {
 
         // Keep `(a)(?:\1)0` or `(?:\0)1` from turning into `(a)\10` or `\01`.
         // A quantifier may follow the digit, so wrap the escape, not the digit.
-        return next && absorbsDigit(expression) && /^\d/.test(gen(next))
+        return next && absorbsDigit(expression, gen(next))
           ? `(?:${source})`
           : source;
       })
@@ -119,8 +119,10 @@ const generator = {
       const previous = node.expressions[i - 1];
 
       if (
-        /^\d/.test(expressions[i]) &&
-        absorbsDigit(previous.type === 'ClassRange' ? previous.to : previous)
+        absorbsDigit(
+          previous.type === 'ClassRange' ? previous.to : previous,
+          expressions[i]
+        )
       ) {
         const digit = expressions[i][0];
         expressions[i] = `\\x3${digit}${expressions[i].slice(1)}`;
@@ -229,15 +231,21 @@ const generator = {
   },
 };
 /**
- * Whether the source of a node ends with a numeric escape that would absorb
- * a digit that comes after it: `\1`, `\12`, `\0`.
+ * Whether a node is a numeric escape that would absorb the digit its next
+ * sibling starts with: `\1`, `\12`, `\0`.
  */
-function absorbsDigit(node) {
+function absorbsDigit(node, nextSource) {
+  if (node.type === 'Backreference' && node.kind === 'number') {
+    return /^\d/.test(nextSource) && /^\\\d{1,2}$/.test(gen(node));
+  }
+
+  // An octal escape has up to three digits, and is not greater than \377.
+  // `\08` is fine too, but only without the `u` flag.
   return (
-    ((node.type === 'Backreference' && node.kind === 'number') ||
-      (node.type === 'Char' &&
-        (node.kind === 'decimal' || node.kind === 'oct'))) &&
-    /^\\\d{1,2}$/.test(gen(node))
+    node.type === 'Char' &&
+    (node.kind === 'decimal' || node.kind === 'oct') &&
+    (isNonUnicode ? /^[0-7]/ : /^\d/).test(nextSource) &&
+    /^\\[0-3]?[0-7]$/.test(node.value)
   );
 }
 

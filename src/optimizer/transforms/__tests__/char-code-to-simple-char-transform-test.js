@@ -31,7 +31,7 @@ describe('char-code-to-simple-char', () => {
     ]);
     expect(re.toString()).toBe('/ 9[1-5]/');
 
-    re = transform(/\65\32\126[\66-\76\109-\114]/, [
+    re = transform(/\101\40\176[\102-\114\155-\162]/, [
       charCodeToSimpleChar,
     ]);
     expect(re.toString()).toBe('/A ~[B-Lm-r]/');
@@ -58,10 +58,10 @@ describe('char-code-to-simple-char', () => {
     ]);
     expect(re.toString()).toBe('/\\026/');
 
-    re = transform(/\22\169/, [
+    re = transform(/\22\251/, [
       charCodeToSimpleChar,
     ]);
-    expect(re.toString()).toBe('/\\22\\169/');
+    expect(re.toString()).toBe('/\\22\\251/');
   });
 
   it('does not convert class ranges other than included in 0-9, a-z or A-Z', () => {
@@ -85,10 +85,10 @@ describe('char-code-to-simple-char', () => {
     ]);
     expect(re.toString()).toBe('/[\\054-\\061]/');
 
-    re = transform(/[\90-\97]/, [
+    re = transform(/[\132-\141]/, [
       charCodeToSimpleChar,
     ]);
-    expect(re.toString()).toBe('/[\\90-\\97]/');
+    expect(re.toString()).toBe('/[\\132-\\141]/');
   });
 
   it('escapes converted chars when needed', () => {
@@ -102,7 +102,7 @@ describe('char-code-to-simple-char', () => {
     ]);
     expect(re.toString()).toBe('/[\\]\\\\\\^]/u');
 
-    re = transform(/\052\43\077\47\125/, [
+    re = transform(/\052\53\077\57\175/, [
       charCodeToSimpleChar,
     ]);
     expect(re.toString()).toBe('/\\*\\+\\?\\/\\}/');

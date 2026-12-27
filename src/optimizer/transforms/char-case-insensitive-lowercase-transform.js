@@ -67,7 +67,7 @@ function displaySymbolAsValue(symbol, node) {
     return '\\' + codePoint;
   }
   if (node.kind === 'oct') {
-    return '\\0' + codePoint.toString(8);
+    return '\\' + codePoint.toString(8).padStart(3, '0');
   }
   if (node.kind === 'hex') {
     return '\\x' + codePoint.toString(16);

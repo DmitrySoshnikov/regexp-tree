@@ -160,4 +160,19 @@ describe('locations', () => {
     });
   });
 
+  it('digit after an octal escape', () => {
+    const [octal, digit] = parser.parse('/\\400/').body.expressions;
+
+    expect(octal.loc).toEqual({
+      source: '\\40',
+      start: {line: 1, column: 1, offset: 1},
+      end: {line: 1, column: 4, offset: 4},
+    });
+    expect(digit.loc).toEqual({
+      source: '0',
+      start: {line: 1, column: 4, offset: 4},
+      end: {line: 1, column: 5, offset: 5},
+    });
+  });
+
 });
