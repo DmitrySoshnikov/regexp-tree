@@ -106,9 +106,22 @@ NAME                    \w+
 
 {ESC}'c'[a-zA-Z]                     return 'CTRL_CH'
 
-{ESC}'0'\d{1,2}                      return 'OCT_CODE'
+{ESC}'0'[0-7]{1,2}                   return 'OCT_CODE'
 {ESC}'0'                             return 'DEC_CODE'
-{ESC}\d{1,3}                         return 'DEC_CODE'
+{ESC}\d{1,3}                         {
+                                       if (isGroupRef(yytext, this.getCurrentState())) {
+                                         return 'DEC_CODE';
+                                       }
+
+                                       // Legacy octal escape, the digits after it are simple chars:
+                                       // \75, \18 -> \1 and 8, \400 -> \40 and 0. If there is no octal
+                                       // digit, it's an escaped char: \8, \9.
+                                       const octal = yytext.match(/^\\(?:[0-3][0-7]{0,2}|[4-7][0-7]?)/);
+                                       yytext = octal ? octal[0] : yytext.slice(0, 2);
+                                       unreadChars(this, yyleng - yytext.length);
+
+                                       return octal ? 'OCT_CODE' : 'ESC_CHAR';
+                                     }
 
 <u,xu,u_class>{ESC}'u'{U_LEAD_SURROGATE}{ESC}'u'{U_TRAIL_SURROGATE} return 'U_CODE_SURROGATE'
 
@@ -472,8 +485,31 @@ function checkFlags(flags) {
 }
 
 /**
+ * Whether an escape like \1, \2, etc. is a reference to a group.
+ * There are no references in a character class.
+ */
+function isGroupRef(text, state) {
+  return (
+    state !== 'class' &&
+    state !== 'u_class' &&
+    Number(text.slice(1)) <= capturingGroupsCount
+  );
+}
+
+/**
+ * Returns the last chars of the current token (which has no line breaks)
+ * back to the lexer.
+ */
+function unreadChars(lexer, count) {
+  lexer._cursor -= count;
+  lexer._tokenEndOffset -= count;
+  lexer._tokenEndColumn -= count;
+  lexer._currentColumn -= count;
+}
+
+/**
  * Parses patterns like \1, \2, etc. either as a backreference
- * to a group, or a deciaml char code.
+ * to a group, or a decimal char code (which is only \0).
  */
 function GroupRefOrDecChar(text, textLoc) {
   const reference = Number(text.slice(1));

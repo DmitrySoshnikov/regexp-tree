@@ -80,7 +80,10 @@ function hasAppropriateSiblings(path) {
   }
 
   // Don't optimized \2(?:0) to \20
-  if (previousNode.type === 'Char' && previousNode.kind === 'decimal') {
+  if (
+    previousNode.type === 'Char' &&
+    (previousNode.kind === 'decimal' || previousNode.kind === 'oct')
+  ) {
     return false;
   }
 

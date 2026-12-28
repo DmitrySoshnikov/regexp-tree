@@ -345,9 +345,22 @@ const lexRules = [[/^#[^\n]+/, function() { /* skip comments */ }],
 [/^\\b/, function() { return 'ESC_b' }],
 [/^\\B/, function() { return 'ESC_B' }],
 [/^\\c[a-zA-Z]/, function() { return 'CTRL_CH' }],
-[/^\\0\d{1,2}/, function() { return 'OCT_CODE' }],
+[/^\\0[0-7]{1,2}/, function() { return 'OCT_CODE' }],
 [/^\\0/, function() { return 'DEC_CODE' }],
-[/^\\\d{1,3}/, function() { return 'DEC_CODE' }],
+[/^\\\d{1,3}/, function() { 
+                                       if (isGroupRef(yytext, this.getCurrentState())) {
+                                         return 'DEC_CODE';
+                                       }
+
+                                       // Legacy octal escape, the digits after it are simple chars:
+                                       // \75, \18 -> \1 and 8, \400 -> \40 and 0. If there is no octal
+                                       // digit, it's an escaped char: \8, \9.
+                                       const octal = yytext.match(/^\\(?:[0-3][0-7]{0,2}|[4-7][0-7]?)/);
+                                       yytext = octal ? octal[0] : yytext.slice(0, 2);
+                                       unreadChars(this, yyleng - yytext.length);
+
+                                       return octal ? 'OCT_CODE' : 'ESC_CHAR';
+                                      }],
 [/^\\u[dD][89abAB][0-9a-fA-F]{2}\\u[dD][c-fC-F][0-9a-fA-F]{2}/, function() { return 'U_CODE_SURROGATE' }],
 [/^\\u\{[0-9a-fA-F]{1,}\}/, function() { return 'U_CODE' }],
 [/^\\u[0-9a-fA-F]{4}/, function() { return 'U_CODE' }],
@@ -1116,8 +1129,31 @@ function checkFlags(flags) {
 }
 
 /**
+ * Whether an escape like \1, \2, etc. is a reference to a group.
+ * There are no references in a character class.
+ */
+function isGroupRef(text, state) {
+  return (
+    state !== 'class' &&
+    state !== 'u_class' &&
+    Number(text.slice(1)) <= capturingGroupsCount
+  );
+}
+
+/**
+ * Returns the last chars of the current token (which has no line breaks)
+ * back to the lexer.
+ */
+function unreadChars(lexer, count) {
+  lexer._cursor -= count;
+  lexer._tokenEndOffset -= count;
+  lexer._tokenEndColumn -= count;
+  lexer._currentColumn -= count;
+}
+
+/**
  * Parses patterns like \1, \2, etc. either as a backreference
- * to a group, or a deciaml char code.
+ * to a group, or a decimal char code (which is only \0).
  */
 function GroupRefOrDecChar(text, textLoc) {
   const reference = Number(text.slice(1));

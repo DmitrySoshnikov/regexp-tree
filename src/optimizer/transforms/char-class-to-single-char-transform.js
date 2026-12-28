@@ -46,6 +46,14 @@ module.exports = {
       escaped = false;
     }
 
+    // Outside of a class \1 may become a reference to a group.
+    if (kind === 'oct' && /^\\[1-9]/.test(value)) {
+      return;
+    }
+    if (kind === 'simple' && /\d/.test(value)) {
+      escaped = false;
+    }
+
     // With the x flag white space can't be a literal outside of a class. Only
     // the plain space can be escaped with any flags.
     if (this._hasXFlag && kind === 'simple' && /[^\S ]/.test(value)) {
@@ -96,7 +104,10 @@ function hasAppropriateSiblings(path) {
   }
 
   // Don't optimized \2[0] to \20
-  if (previousNode.type === 'Char' && previousNode.kind === 'decimal') {
+  if (
+    previousNode.type === 'Char' &&
+    (previousNode.kind === 'decimal' || previousNode.kind === 'oct')
+  ) {
     return false;
   }
 

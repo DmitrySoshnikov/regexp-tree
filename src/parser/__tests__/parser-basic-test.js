@@ -756,7 +756,7 @@ describe('basic', () => {
           {
             type: 'Char',
             value: '\\2',
-            kind: 'decimal',
+            kind: 'oct',
             symbol: String.fromCodePoint(2),
             codePoint: 2,
           },
@@ -850,7 +850,7 @@ describe('basic', () => {
             type: 'Char',
             value: '\\1',
             symbol: String.fromCodePoint(1),
-            kind: 'decimal',
+            kind: 'oct',
             codePoint: 1,
           },
           {
@@ -1101,17 +1101,61 @@ describe('basic', () => {
   });
 
   it('decimal escape', () => {
-    expect(re(/\99/)).toEqual({
+    expect(re(/\0/)).toEqual({
       type: 'RegExp',
       body: {
         type: 'Char',
-        value: '\\99',
+        value: '\\0',
         kind: 'decimal',
-        symbol: String.fromCodePoint(99),
-        codePoint: 99,
+        symbol: String.fromCodePoint(0),
+        codePoint: 0,
       },
       flags: '',
     });
+  });
+
+  it('octal escape', () => {
+    expect(re(/\75/)).toEqual({
+      type: 'RegExp',
+      body: {
+        type: 'Char',
+        value: '\\75',
+        kind: 'oct',
+        symbol: '=',
+        codePoint: 0o75,
+      },
+      flags: '',
+    });
+  });
+
+  it('splits digits after an octal escape', () => {
+    function values(source) {
+      const {body} = parser.parse(source);
+      return (body.expressions || [body]).map(({value}) => value);
+    }
+
+    expect(values('/\\377/')).toEqual(['\\377']);
+    expect(values('/\\400/')).toEqual(['\\40', '0']);
+    expect(values('/\\0123/')).toEqual(['\\012', '3']);
+    expect(values('/\\18/')).toEqual(['\\1', '8']);
+    expect(values('/\\09/')).toEqual(['\\0', '9']);
+    expect(values('/[\\09]/')).toEqual(['\\0', '9']);
+    expect(values('/\\89/')).toEqual(['8', '9']);
+  });
+
+  it('octal escapes next to a backreference', () => {
+    const {expressions} = parser.parse('/(a)\\1\\12[\\1]/').body;
+
+    expect(expressions[1].type).toBe('Backreference');
+    expect(expressions[2]).toMatchObject({
+      type: 'Char',
+      kind: 'oct',
+      symbol: '\n',
+    });
+    expect(expressions[3].type).toBe('CharacterClass');
+    expect(expressions[3].expressions).toEqual([
+      {type: 'Char', value: '\\1', kind: 'oct', symbol: '\x01', codePoint: 1},
+    ]);
   });
 
   it('dotAll (/s) flag', () => {

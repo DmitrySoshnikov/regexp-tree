@@ -16,10 +16,10 @@ describe('char-case-insensitive-lowercase', () => {
     ]);
     expect(re.toString()).toBe('/aa[bb]ï/i');
 
-    re = transform(/\65/i, [
+    re = transform(/\101/i, [
       charCaseInsensitiveLowercase,
     ]);
-    expect(re.toString()).toBe('/\\97/i');
+    expect(re.toString()).toBe('/\\141/i');
 
     re = transform(/\x41/i, [
       charCaseInsensitiveLowercase,
@@ -57,10 +57,10 @@ describe('char-case-insensitive-lowercase', () => {
     ]);
     expect(re.toString()).toBe('/[a-zb-h]/i');
 
-    re = transform(/[\65-\90\66-\72]/i, [
+    re = transform(/[\101-\132\102-\110]/i, [
       charCaseInsensitiveLowercase,
     ]);
-    expect(re.toString()).toBe('/[\\97-\\122\\98-\\104]/i');
+    expect(re.toString()).toBe('/[\\141-\\172\\142-\\150]/i');
 
     re = transform(/[\x41-\x5a\x42-\x48]/i, [
       charCaseInsensitiveLowercase,

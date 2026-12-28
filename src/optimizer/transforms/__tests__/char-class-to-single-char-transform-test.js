@@ -70,6 +70,19 @@ describe('char-class-to-single-char', () => {
     expect(re.toString()).toBe('/(.)\\2[0]/');
   });
 
+  it('octal escapes and escaped digits', () => {
+    let re = transform('/(a)[\\1]/', [charClassToSingleChar]);
+
+    // Stays the same, since \1 would be a reference to the group.
+    expect(re.toString()).toBe('/(a)[\\1]/');
+
+    re = transform('/[\\01]/', [charClassToSingleChar]);
+    expect(re.toString()).toBe('/\\01/');
+
+    re = transform('/[\\8]/', [charClassToSingleChar]);
+    expect(re.toString()).toBe('/8/');
+  });
+
   it('does not leave an escaped dash with the u flag', () => {
     let re = transform('/[\\-]a/u', [charClassToSingleChar]);
     expect(re.toString()).toBe('/-a/u');
