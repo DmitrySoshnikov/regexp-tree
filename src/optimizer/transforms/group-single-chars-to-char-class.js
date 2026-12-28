@@ -10,6 +10,7 @@
  *
  * a|b|c -> [abc]
  * [12]|3|4 -> [1234]
+ * [A-Z]|[a-z] -> [A-Za-z]
  * (a|b|c) -> ([abc])
  * (?:a|b|c) -> [abc]
  * (?:a|b|]) -> [\]ab]
@@ -24,7 +25,14 @@ module.exports = {
 
     const charset = new Map();
 
-    if (!shouldProcess(node, charset) || !charset.size) {
+    // All the chars and ranges, also those with the same key.
+    const nodes = [];
+
+    if (!shouldProcess(node, charset, nodes) || !charset.size) {
+      return;
+    }
+
+    if (!canMergeRanges(nodes)) {
       return;
     }
 
@@ -67,7 +75,35 @@ function escapeInCharClass(node) {
   return node;
 }
 
-function shouldProcess(expression, charset) {
+/**
+ * Whether chars and ranges can become one char class. With a range, only
+ * chars which mean the same next to any other char are accepted. For example,
+ * [\ud800-\ud802]|\udc00 would get a surrogate pair with the u flag, and
+ * [\c]|[d-f] would get \cd. Decimal and octal escapes can have a wrong code
+ * point, so the next transforms could merge them into a range by mistake.
+ */
+function canMergeRanges(nodes) {
+  return (
+    !nodes.some(({type}) => type === 'ClassRange') ||
+    nodes.every(node =>
+      node.type === 'ClassRange'
+        ? isPlainChar(node.from) && isPlainChar(node.to)
+        : isPlainChar(node)
+    )
+  );
+}
+
+function isPlainChar({kind, value, escaped}) {
+  if (kind === 'simple') {
+    // One char, but not a surrogate: the lower case of \u0130 has two chars.
+    return (
+      /^[^\ud800-\udfff]$/.test(value) && !(escaped && /[cxu]/.test(value))
+    );
+  }
+  return kind === 'meta' || kind === 'hex';
+}
+
+function shouldProcess(expression, charset, nodes) {
   if (!expression) {
     // Abort on empty disjunction part
     return false;
@@ -78,7 +114,10 @@ function shouldProcess(expression, charset) {
   if (type === 'Disjunction') {
     const {left, right} = expression;
 
-    return shouldProcess(left, charset) && shouldProcess(right, charset);
+    return (
+      shouldProcess(left, charset, nodes) &&
+      shouldProcess(right, charset, nodes)
+    );
   } else if (type === 'Char') {
     if (expression.kind === 'meta' && expression.symbol === '.') {
       return false;
@@ -87,11 +126,19 @@ function shouldProcess(expression, charset) {
     const {value} = expression;
 
     charset.set(value, expression);
+    nodes.push(expression);
+
+    return true;
+  } else if (type === 'ClassRange') {
+    const {from, to} = expression;
+
+    charset.set(`${from.value}-${to.value}`, expression);
+    nodes.push(expression);
 
     return true;
   } else if (type === 'CharacterClass' && !expression.negative) {
     return expression.expressions.every(expression =>
-      shouldProcess(expression, charset)
+      shouldProcess(expression, charset, nodes)
     );
   }
 

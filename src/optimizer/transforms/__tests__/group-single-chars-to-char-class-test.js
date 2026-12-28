@@ -5,6 +5,7 @@
 
 'use strict';
 
+const parser = require('../../../parser');
 const {transform} = require('../../../transform');
 const singleCharsGroupToCharClass = require('../group-single-chars-to-char-class');
 
@@ -17,6 +18,49 @@ describe('(a|b|c) -> ([abc])', () => {
   it('merges single chars disjunction with character class', () => {
     const re = transform(/[43]|a|b|[53]|c|[9]/, [singleCharsGroupToCharClass]);
     expect(re.toString()).toBe('/[3459abc]/');
+  });
+
+  it('merges character classes with ranges', () => {
+    [
+      ['/[A-Z]|[a-z]/', '/[A-Za-z]/'],
+      ['/([a-f]|_|[0-9])/', '/([0-9_a-f])/'],
+      ['/(?:[a-c]|[a-c]|x)/', '/[a-cx]/'],
+      ['/[+-9]|-|]/', '/[+-9-\\]]/'],
+    ].forEach(([original, expected]) => {
+      const re = transform(original, [singleCharsGroupToCharClass]);
+      expect(re.toString()).toBe(expected);
+    });
+  });
+
+  it('merges ranges only with plain chars', () => {
+    [
+      '/[\\ud800-\\ud802]|\\udc00/u',
+      '/[a-c]|[\\udc00]|[\\ud801]/u',
+      '/[\\8-Z]|[!-#]/',
+      '/\\8|[\\x05-\\x10]/',
+      '/[\\08-u]|4/',
+      '/[\\c]|[d-f]/',
+      '/[!-\\c]|[d-f]/',
+      '/[\\c]|[1-3]|c/',
+      '/\\x|a|[b-d]/',
+      '/\\u|a|[b-d]/',
+    ].forEach(original => {
+      const re = transform(original, [singleCharsGroupToCharClass]);
+      expect(re.toString()).toBe(original);
+    });
+  });
+
+  it('checks the chars on the right side of a nested disjunction', () => {
+    const ast = parser.parse('/a|[\\ud800-\\ud802]|\\udc00/u');
+    const {left, right} = ast.body;
+    ast.body = {
+      type: 'Disjunction',
+      left: left.left,
+      right: {type: 'Disjunction', left: left.right, right},
+    };
+
+    const re = transform(ast, [singleCharsGroupToCharClass]);
+    expect(re.toString()).toBe('/a|[\\ud800-\\ud802]|\\udc00/u');
   });
 
   it('replaces single chars group to char class', () => {
