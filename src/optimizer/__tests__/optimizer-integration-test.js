@@ -201,6 +201,23 @@ describe('optimizer-integration-test', () => {
     );
   });
 
+  it('merges classes with ranges only when the matches stay the same', () => {
+    expect(optimizer.optimize(/[A-Z]|[a-z]/).toString()).toBe('/[A-Za-z]/');
+    [
+      ['/[a-c]|\\x30|\u0130/iu', '\u0130', '\u0307'],
+      ['/[\\08-u]|4/', '4', '3'],
+      ['/[a-c]|[\\udc00]|[\\ud801]/u', '\udc00', '\ud801\udc00'],
+    ].forEach(([original, match, noMatch]) => {
+      const optimized = optimizer.optimize(original).toString();
+      [original, optimized].forEach(re => {
+        const [, body, flags] = re.match(/^\/(.*)\/(\w*)$/);
+        const exact = new RegExp(`^(?:${body})$`, flags);
+        expect(exact.test(match)).toBe(true);
+        expect(exact.test(noMatch)).toBe(false);
+      });
+    });
+  });
+
   it('does not put a quantifier on an assertion', () => {
     expect(optimizer.optimize(/\b\b\b/).toString()).toBe('/\\b\\b\\b/');
     expect(optimizer.optimize(/(?=a)(?=a)/u).toString()).toBe('/(?=a)(?=a)/u');
