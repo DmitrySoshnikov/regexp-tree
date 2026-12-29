@@ -95,7 +95,8 @@ NAME                    \w+
 '{'\d+',}'                           return 'RANGE_OPEN'
 '{'\d+','\d+'}'                      return 'RANGE_CLOSED'
 
-{ESC}'k<'{GROUP_NAME}'>'             {
+// There are no references in a character class, `\k` is an escaped char there.
+<INITIAL,x,u,xu>{ESC}'k<'{GROUP_NAME}'>' {
                                        const groupName = yytext.slice(3, -1);
                                        validateUnicodeGroupName(groupName, this.getCurrentState());
                                        return 'NAMED_GROUP_REF';
@@ -591,7 +592,6 @@ function NamedGroupRefOrChars(text, textLoc) {
     startColumn = textLoc.startColumn;
   }
 
-  const charRe = /^[\w$<>]/;
   let loc;
 
   const chars = [
@@ -638,7 +638,7 @@ function NamedGroupRefOrChars(text, textLoc) {
     }
 
     // Simple char.
-    else if ((matched = text.match(charRe))) {
+    else {
       if (startOffset) {
         loc = {
           startLine,
@@ -649,7 +649,7 @@ function NamedGroupRefOrChars(text, textLoc) {
           endColumn: ++startColumn,
         };
       }
-      chars.push(Char(matched[0], 'simple', loc));
+      chars.push(Char(text[0], 'simple', loc));
       text = text.slice(1);
     }
   }
@@ -782,11 +782,26 @@ Term
       $$ = $1;
 
       if ($2) {
-        $$ = Node({
+        let chars = [];
+        let expression = $1;
+        let start = @1;
+
+        // In `\k<foo>*` without the `foo` group only the last char, `>`, is
+        // repeated.
+        if (Array.isArray($1)) {
+          chars = $1.slice(0, -1);
+          expression = $1[$1.length - 1];
+          start = @1 && Object.assign({}, @1, {
+            startOffset: @1.endOffset - 1,
+            startColumn: @1.endColumn - 1,
+          });
+        }
+
+        $$ = chars.concat(Node({
           type: 'Repetition',
-          expression: $1,
+          expression,
           quantifier: $2,
-        }, @$)
+        }, loc(start, @2)));
       }
     }
   ;

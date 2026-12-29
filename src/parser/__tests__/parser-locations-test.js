@@ -120,6 +120,20 @@ describe('locations', () => {
     ]);
   });
 
+  it('quantifier after a named reference without such a group', () => {
+    const {body} = parser.parse('/\\k<y>*/', {
+      captureLocations: true,
+    });
+
+    const repetition = body.expressions[3];
+    expect(repetition.loc).toEqual({
+      source: '>*',
+      start: {line: 1, column: 5, offset: 5},
+      end: {line: 1, column: 7, offset: 7},
+    });
+    expect(repetition.expression.loc.source).toBe('>');
+  });
+
   it('empty disjunction', () => {
     const ast = parser.parse('/|/');
 
