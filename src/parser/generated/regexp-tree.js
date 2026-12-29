@@ -117,11 +117,26 @@ const productions = [[-1,1,(_1,_1loc) => { __loc = yyloc(_1loc, _1loc);__ = _1 }
       __ = _1;
 
       if (_2) {
-        __ = Node({
+        let chars = [];
+        let expression = _1;
+        let start = _1loc;
+
+        // In `\k<foo>*` without the `foo` group only the last char, `>`, is
+        // repeated.
+        if (Array.isArray(_1)) {
+          chars = _1.slice(0, -1);
+          expression = _1[_1.length - 1];
+          start = _1loc && Object.assign({}, _1loc, {
+            startOffset: _1loc.endOffset - 1,
+            startColumn: _1loc.endColumn - 1,
+          });
+        }
+
+        __ = chars.concat(Node({
           type: 'Repetition',
-          expression: _1,
+          expression,
           quantifier: _2,
-        }, __loc)
+        }, loc(start, _2loc)));
       }
      }],
 [8,1,(_1,_1loc) => { __loc = yyloc(_1loc, _1loc); __ = { kind: '^' }  }],
@@ -395,7 +410,7 @@ const lexRules = [[/^#[^\n]+/, function() { /* skip comments */ }],
 [/^[^*?+\[()\\|]/, function() { return 'CHAR' }],
 [/^\[\^/, function() {  const s = this.getCurrentState(); this.pushState(s === 'u' || s === 'xu' ? 'u_class' : 'class'); return 'NEG_CLASS'  }],
 [/^\[/, function() {  const s = this.getCurrentState(); this.pushState(s === 'u' || s === 'xu' ? 'u_class' : 'class'); return 'L_BRACKET'  }]];
-const lexRulesByConditions = {"INITIAL":[9,10,11,12,13,14,15,16,17,18,21,23,24,25,27,28,31,32,33,34,35,36,37,38,42,43,44,45,46,47,48,49,50,51,52],"u":[2,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,27,28,31,32,33,34,35,36,37,38,42,43,44,45,46,47,48,49,50,51,52],"xu":[0,1,2,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,31,32,33,34,35,36,37,38,42,43,44,45,46,47,48,49,50,51,52],"x":[0,1,9,10,11,12,13,14,15,16,17,18,21,23,24,25,27,28,31,32,33,34,35,36,37,38,42,43,44,45,46,47,48,49,50,51,52],"u_class":[2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52],"class":[3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,21,23,24,25,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52]};
+const lexRulesByConditions = {"INITIAL":[9,10,11,12,13,14,15,16,17,18,21,23,24,25,27,28,31,32,33,34,35,36,37,38,42,43,44,45,46,47,48,49,50,51,52],"u":[2,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,27,28,31,32,33,34,35,36,37,38,42,43,44,45,46,47,48,49,50,51,52],"xu":[0,1,2,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,31,32,33,34,35,36,37,38,42,43,44,45,46,47,48,49,50,51,52],"x":[0,1,9,10,11,12,13,14,15,16,17,18,21,23,24,25,27,28,31,32,33,34,35,36,37,38,42,43,44,45,46,47,48,49,50,51,52],"u_class":[2,3,4,5,6,7,8,9,10,11,13,14,15,16,17,18,19,20,21,22,23,24,25,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52],"class":[3,4,5,6,7,8,9,10,11,13,14,15,16,17,18,21,23,24,25,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52]};
 
 const EOF_TOKEN = {
   type: EOF,
@@ -1235,7 +1250,6 @@ function NamedGroupRefOrChars(text, textLoc) {
     startColumn = textLoc.startColumn;
   }
 
-  const charRe = /^[\w$<>]/;
   let loc;
 
   const chars = [
@@ -1282,7 +1296,7 @@ function NamedGroupRefOrChars(text, textLoc) {
     }
 
     // Simple char.
-    else if ((matched = text.match(charRe))) {
+    else {
       if (startOffset) {
         loc = {
           startLine,
@@ -1293,7 +1307,7 @@ function NamedGroupRefOrChars(text, textLoc) {
           endColumn: ++startColumn,
         };
       }
-      chars.push(Char(matched[0], 'simple', loc));
+      chars.push(Char(text[0], 'simple', loc));
       text = text.slice(1);
     }
   }

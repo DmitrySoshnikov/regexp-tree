@@ -888,6 +888,70 @@ describe('basic', () => {
     });
   });
 
+  describe('named reference without such a group', () => {
+    const char = value => ({
+      type: 'Char',
+      value,
+      symbol: value,
+      kind: 'simple',
+      codePoint: value.codePointAt(0),
+    });
+
+    // `\k<y>`
+    const k = Object.assign(char('k'), {escaped: true});
+    const ref = [k, char('<'), char('y'), char('>')];
+
+    it('quantifier applies to the last char', () => {
+      expect(parser.parse('/\\k<y>*a/').body.expressions).toEqual([
+        ...ref.slice(0, 3),
+        {
+          type: 'Repetition',
+          expression: char('>'),
+          quantifier: {type: 'Quantifier', kind: '*', greedy: true},
+        },
+        char('a'),
+      ]);
+    });
+
+    it('in a character class', () => {
+      const entries = regexp => parser.parse(regexp).body.expressions;
+
+      expect(entries('/[\\k<y>]/')).toEqual(ref);
+      expect(entries('/[\\k<y>a]/')).toEqual([...ref, char('a')]);
+      expect(entries('/[a\\k<y>b]/')).toEqual([char('a'), ...ref, char('b')]);
+
+      // An invalid escape with the `u` flag.
+      expect(() => parser.parse('/[\\k<y>]/u')).toThrow(SyntaxError);
+    });
+
+    it('as a boundary of a class range', () => {
+      const entries = regexp => parser.parse(regexp).body.expressions;
+
+      expect(entries('/[\\k<y>-z]/')).toEqual([
+        ...ref.slice(0, 3),
+        {type: 'ClassRange', from: char('>'), to: char('z')},
+      ]);
+      expect(entries('/[a-\\k<y>]/')).toEqual([
+        {type: 'ClassRange', from: char('a'), to: k},
+        ...ref.slice(1),
+      ]);
+      expect(entries('/[a-\\k<y>-z]/')).toEqual([
+        {type: 'ClassRange', from: char('a'), to: k},
+        ...ref.slice(1, 3),
+        {type: 'ClassRange', from: char('>'), to: char('z')},
+      ]);
+    });
+
+    it('non-ASCII name', () => {
+      expect(parser.parse('/\\k<é>/').body.expressions).toEqual([
+        k,
+        char('<'),
+        char('é'),
+        char('>'),
+      ]);
+    });
+  });
+
   it('meta chars', () => {
     function LettersRange(start, stop) {
       const range = [];
