@@ -46,11 +46,23 @@ module.exports = {
     }
 
     const lower = node.symbol.toLowerCase();
-    if (lower !== node.symbol) {
+    if (lower !== node.symbol && this._isEquivalent(node.symbol, lower)) {
       node.value = displaySymbolAsValue(lower, node);
       node.symbol = lower;
       node.codePoint = lower.codePointAt(0);
     }
+  },
+
+  // The lowercase of some characters has more than one code point (\u0130),
+  // or is not matched by the original character without the u flag (\u03f4).
+  _isEquivalent(symbol, lower) {
+    if (String.fromCodePoint(lower.codePointAt(0)) !== lower) {
+      return false;
+    }
+    const re = this._hasUFlag
+      ? new RegExp(`^\\u{${symbol.codePointAt(0).toString(16)}}$`, 'iu')
+      : new RegExp(`^\\u${`000${symbol.charCodeAt(0).toString(16)}`.slice(-4)}$`, 'i');
+    return re.test(lower);
   }
 };
 
