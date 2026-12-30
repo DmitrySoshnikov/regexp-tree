@@ -102,6 +102,7 @@ NAME                    \w+
                                      }
 
 {ESC}'b'                             return 'ESC_b'
+<class>{ESC}'B'                      return 'ESC_CHAR'
 {ESC}'B'                             return 'ESC_B'
 
 {ESC}'c'[a-zA-Z]                     return 'CTRL_CH'
