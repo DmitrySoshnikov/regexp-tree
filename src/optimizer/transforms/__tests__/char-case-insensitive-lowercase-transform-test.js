@@ -91,4 +91,16 @@ describe('char-case-insensitive-lowercase', () => {
     ]);
     expect(re.toString()).toBe('/[0-BA-z]/i');
   });
+
+  it('keeps characters that do not match their lowercase', () => {
+    const cases = ['/\\u0130/i', '/\\u0130/iu', '/[\\u0130a]/i', '/\\u03f4/i'];
+    for (const re of cases) {
+      expect(transform(re, [charCaseInsensitiveLowercase]).toString()).toBe(re);
+    }
+
+    // These two match each other with the u flag.
+    expect(
+      transform('/\\u03f4/iu', [charCaseInsensitiveLowercase]).toString()
+    ).toBe('/\\u03b8/iu');
+  });
 });
