@@ -1155,4 +1155,27 @@ describe('basic', () => {
   it('should not throw when identity escape is a syntax character', () => {
     expect(() => parser.parse('/\\./u')).not.toThrowError();
   });
+
+  it('parses escaped B in a class', () => {
+    expect(re('/[\\B]/')).toEqual({
+      type: 'RegExp',
+      body: {
+        type: 'CharacterClass',
+        expressions: [
+          {
+            type: 'Char',
+            value: 'B',
+            kind: 'simple',
+            symbol: 'B',
+            codePoint: 66,
+            escaped: true,
+          },
+        ],
+      },
+      flags: '',
+    });
+
+    expect(re('/\\B/').body).toEqual({type: 'Assertion', kind: '\\B'});
+    expect(() => re('/[\\B]/u')).toThrow(SyntaxError);
+  });
 });

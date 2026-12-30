@@ -46,6 +46,11 @@ module.exports = {
       escaped = false;
     }
 
+    // [\B] is the letter B, but \B is an assertion outside of a class.
+    if (value === 'B') {
+      escaped = false;
+    }
+
     // With the x flag white space can't be a literal outside of a class. Only
     // the plain space can be escaped with any flags.
     if (this._hasXFlag && kind === 'simple' && /[^\S ]/.test(value)) {

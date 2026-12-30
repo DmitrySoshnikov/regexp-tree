@@ -89,4 +89,9 @@ describe('char-class-to-single-char', () => {
     re = transform('/a[ ]b[#]c/', [charClassToSingleChar]);
     expect(re.toString()).toBe('/a b#c/');
   });
+
+  it('does not turn [\\B] into a word boundary', () => {
+    const re = transform('/[\\B]/', [charClassToSingleChar]);
+    expect(re.toString()).toBe('/B/');
+  });
 });
